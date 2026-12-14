@@ -28,6 +28,14 @@
                 <TextBlock.LayoutTransform><RotateTransform Angle="90"/></TextBlock.LayoutTransform>
               </TextBlock>
             </Border>
+            <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}"
+                    Click="Settings_Click" Padding="8,6" Margin="4,0,-6,0" VerticalAlignment="Center"
+                    ToolTip="Settings: startup, updates, shortcuts, rotate, music mode…">
+              <Grid>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="16"/>
+                <Ellipse x:Name="SettingsBadge" Style="{StaticResource NewBadge}"/>
+              </Grid>
+            </Button>
             <Border DockPanel.Dock="Right" Background="{StaticResource Field}" CornerRadius="6" Padding="7,2"
                     VerticalAlignment="Center">
               <TextBlock x:Name="VersionText" FontSize="11" Foreground="{StaticResource Muted}"/>
@@ -59,7 +67,7 @@
             <StackPanel Orientation="Horizontal">
               <TextBlock x:Name="StartStopIcon" Style="{StaticResource Icon}" Text="&#xE768;" Margin="0,0,10,0"/>
               <TextBlock x:Name="StartStopLabel" Text="Start receiver" FontSize="14" VerticalAlignment="Center"/>
-              <TextBlock Text="F5" Opacity="0.6" FontSize="11" FontWeight="Normal" Margin="10,1,0,0"
+              <TextBlock x:Name="StartStopKey" Text="F5" Opacity="0.6" FontSize="11" FontWeight="Normal" Margin="10,1,0,0"
                          VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
@@ -74,6 +82,27 @@
             </DockPanel>
           </Border>
 
+          <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="#16233B" BorderBrush="#2B4675"
+                  BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+            <StackPanel>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="4,2" Margin="0,-4,-6,0"
+                        Click="UpdateLater_Click" ToolTip="Remind me later" VerticalAlignment="Top">
+                  <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10"/>
+                </Button>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" Foreground="{StaticResource Accent}"
+                           Margin="0,1,8,0" VerticalAlignment="Top"/>
+                <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="12"/>
+              </DockPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Right">
+                <Button Style="{StaticResource GhostButton}" Content="Skip this version" Click="UpdateSkip_Click"
+                        Margin="0,0,6,0"/>
+                <Button Content="Download" Style="{StaticResource AccentButton}" Padding="14,5"
+                        Click="UpdateDownload_Click" ToolTip="Opens the release page in your browser"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
           <!-- Volume -->
           <Border x:Name="VolumeCard" Style="{StaticResource CardBorder}" Padding="6,6,14,6">
             <Grid>
@@ -82,8 +111,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
-              <Button x:Name="MuteButton" Style="{StaticResource GhostButton}" Click="Mute_Click"
-                      ToolTip="Mute / unmute (Ctrl+M)" Padding="8,6">
+              <Button x:Name="MuteButton" Style="{StaticResource GhostButton}" Click="Mute_Click" Padding="8,6">
                 <TextBlock x:Name="MuteIcon" Style="{StaticResource Icon}" Text="&#xE767;" FontSize="16"/>
               </Button>
               <Slider x:Name="VolumeSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1"
@@ -94,21 +122,38 @@
                          VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
             </Grid>
           </Border>
+
+          <!-- Now playing (music mode) -->
+          <Border x:Name="NowPlayingCard" Style="{StaticResource CardBorder}" Padding="8" Visibility="Collapsed">
+            <DockPanel>
+              <Border Width="44" Height="44" CornerRadius="6" Background="{StaticResource Field}" Margin="0,0,10,0"
+                      ClipToBounds="True">
+                <Grid>
+                  <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" FontSize="18"
+                             Foreground="{StaticResource Faint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Image x:Name="NowPlayingSmallCover" Stretch="UniformToFill"/>
+                </Grid>
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="NowPlayingTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="NowPlayingArtist" FontSize="11.5" Foreground="{StaticResource Muted}"
+                           TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
         </StackPanel>
 
         <!-- Footer -->
         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
                 Padding="10,6">
           <UniformGrid Columns="3">
-            <Button Style="{StaticResource GhostButton}" Click="CleanView_Click"
-                    ToolTip="Only the video, borderless fullscreen – for OBS window capture (F11, Esc to leave)">
+            <Button x:Name="CleanViewButton" Style="{StaticResource GhostButton}" Click="CleanView_Click">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE740;" Margin="0,0,7,0"/>
                 <TextBlock Text="Clean view"/>
               </StackPanel>
             </Button>
-            <Button x:Name="LogToggleButton" Style="{StaticResource GhostButton}" Click="ToggleLog_Click"
-                    ToolTip="Show or hide the log (Ctrl+L)">
+            <Button x:Name="LogToggleButton" Style="{StaticResource GhostButton}" Click="ToggleLog_Click">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;" Margin="0,0,7,0"/>
                 <TextBlock x:Name="LogToggleLabel" Text="Hide log"/>
@@ -271,7 +316,6 @@
                   <CheckBox x:Name="EmbedCheck" Content="Show video inside this window" Click="Setting_Changed"
                             Margin="0,12,0,5"/>
                   <CheckBox x:Name="FixedPortsCheck" Content="Fixed network ports" Click="Setting_Changed"/>
-                  <CheckBox x:Name="StatsCheck" Content="Log streaming stats" Click="Setting_Changed"/>
 
                   <TextBlock Text="PIN (optional, 4 digits)" Style="{StaticResource Label}" Margin="0,12,0,4"/>
                   <TextBox x:Name="PinBox" MaxLength="4" TextChanged="Setting_Changed"/>
@@ -298,12 +342,52 @@
     <!-- ===================================================== Video + log -->
     <Grid Grid.Column="1">
       <Grid.RowDefinitions>
+        <RowDefinition x:Name="ToolbarRow" Height="Auto"/>
         <RowDefinition Height="*"/>
         <RowDefinition x:Name="SplitterRow" Height="4"/>
         <RowDefinition x:Name="LogRow" Height="180" MinHeight="80"/>
       </Grid.RowDefinitions>
 
-      <Border Background="#07080A">
+      <!-- Video toolbar (WPF can't draw over the video window, so the buttons live in this strip) -->
+      <Border x:Name="VideoToolbar" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+              BorderThickness="0,0,0,1" Padding="12,4,8,4">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="ScreenshotButton" Style="{StaticResource GhostButton}" Click="Screenshot_Click">
+              <StackPanel Orientation="Horizontal">
+                <Grid Margin="0,0,7,0">
+                  <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" FontSize="14"/>
+                  <Ellipse x:Name="ScreenshotBadge" Style="{StaticResource NewBadge}"/>
+                </Grid>
+                <TextBlock Text="Screenshot"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="PopOutButton" Style="{StaticResource GhostButton}" Click="PopOut_Click" Margin="4,0,0,0">
+              <StackPanel Orientation="Horizontal">
+                <Grid Margin="0,0,7,0">
+                  <TextBlock x:Name="PopOutIcon" Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="14"/>
+                  <Ellipse x:Name="PopOutBadge" Style="{StaticResource NewBadge}"/>
+                </Grid>
+                <TextBlock x:Name="PopOutLabel" Text="Pop out"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="StatsText" Foreground="{StaticResource Muted}" FontFamily="{StaticResource MonoFont}"
+                       FontSize="11.5" VerticalAlignment="Center"/>
+            <Button x:Name="ToastButton" Style="{StaticResource GhostButton}" Visibility="Collapsed" Padding="6,3"
+                    Margin="6,0,0,0" Click="Toast_Click">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{StaticResource Good}"
+                           Margin="0,0,6,0"/>
+                <TextBlock x:Name="ToastText"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <Border Grid.Row="1" Background="#07080A">
         <Grid>
           <StackPanel x:Name="Placeholder" VerticalAlignment="Center" HorizontalAlignment="Center"
                       MaxWidth="460" Margin="24">
@@ -361,14 +445,52 @@
               </StackPanel>
             </Border>
           </StackPanel>
+          <!-- Music mode: shown instead of the steps while the iPad plays audio only -->
+          <StackPanel x:Name="MusicPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24"
+                      Visibility="Collapsed" MaxWidth="420">
+            <Border Width="280" Height="280" CornerRadius="16" Background="{StaticResource Card}" ClipToBounds="True"
+                    HorizontalAlignment="Center">
+              <Grid>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" FontSize="72"
+                           Foreground="{StaticResource Faint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Image x:Name="NowPlayingCover" Stretch="UniformToFill"/>
+              </Grid>
+            </Border>
+            <TextBlock x:Name="MusicTitle" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"
+                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,20,0,0"/>
+            <TextBlock x:Name="MusicArtist" FontSize="14" Foreground="{StaticResource Muted}"
+                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0"/>
+          </StackPanel>
+
+          <!-- Shown while the video lives in the pop-out window -->
+          <StackPanel x:Name="PoppedOutPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24"
+                      Visibility="Collapsed">
+            <Border Width="96" Height="96" CornerRadius="48" Background="{StaticResource AccentSoft}"
+                    HorizontalAlignment="Center">
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="40"
+                         Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="The video is popped out" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"
+                       Margin="0,22,0,0"/>
+            <TextBlock Text="It's in its own window now. Bring it back any time." Foreground="{StaticResource Muted}"
+                       FontSize="13.5" HorizontalAlignment="Center" Margin="0,8,0,18"/>
+            <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Center" Padding="20,10"
+                    Click="PopIn_Click">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE73F;" Margin="0,0,9,0"/>
+                <TextBlock x:Name="PopInLabel" Text="Pop back in" FontSize="13.5"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
           <controls:VideoHost x:Name="Video" Visibility="Collapsed"/>
         </Grid>
       </Border>
 
-      <GridSplitter x:Name="Splitter" Grid.Row="1" HorizontalAlignment="Stretch"
+      <GridSplitter x:Name="Splitter" Grid.Row="2" HorizontalAlignment="Stretch"
                     Background="{StaticResource Line}"/>
 
-      <Border x:Name="LogPanel" Grid.Row="2" Background="{StaticResource Panel}">
+      <Border x:Name="LogPanel" Grid.Row="3" Background="{StaticResource Panel}">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="12,4,6,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -378,7 +500,7 @@
               <Button Style="{StaticResource GhostButton}" Click="ClearLog_Click" ToolTip="Clear the log">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="12"/>
               </Button>
-              <Button Style="{StaticResource GhostButton}" Click="ToggleLog_Click" ToolTip="Hide the log (Ctrl+L)">
+              <Button Style="{StaticResource GhostButton}" Click="ToggleLog_Click" ToolTip="Hide the log">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="11"/>
               </Button>
             </StackPanel>

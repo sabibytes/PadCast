@@ -522,4 +522,36 @@
     <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
     <Setter Property="Padding" Value="8,5"/>
   </Style>
+  <!-- Red "new" dot on features added in an update. Disappears for good after the first click. -->
+  <SolidColorBrush x:Key="Danger" Color="#FF5A5F"/>
+  <Style x:Key="NewBadge" TargetType="Ellipse">
+    <Setter Property="Width" Value="9"/>
+    <Setter Property="Height" Value="9"/>
+    <Setter Property="Fill" Value="{StaticResource Danger}"/>
+    <Setter Property="Stroke" Value="{StaticResource Panel}"/>
+    <Setter Property="StrokeThickness" Value="1.5"/>
+    <Setter Property="HorizontalAlignment" Value="Right"/>
+    <Setter Property="VerticalAlignment" Value="Top"/>
+    <Setter Property="Margin" Value="0,-3,-5,0"/>
+    <Setter Property="IsHitTestVisible" Value="False"/>
+    <Setter Property="Visibility" Value="Collapsed"/>
+    <Setter Property="ToolTip" Value="New"/>
+  </Style>
+
+  <!-- Card section header: icon + caps title -->
+  <Style x:Key="CardIcon" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+    <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Margin" Value="0,0,8,0"/>
+  </Style>
+
+  <!-- Shortcut "keycap" button in Settings -->
+  <Style x:Key="KeyButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="MinWidth" Value="150"/>
+    <Setter Property="Padding" Value="10,5"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  </Style>
+
 </ResourceDictionary>

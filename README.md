@@ -15,6 +15,7 @@
   <a href="https://github.com/sabibytes/PadCast/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sabibytes/PadCast/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 | 11">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8C919E?style=flat-square" alt="MIT license"></a>
+  <a href="https://www.youtube.com/channel/UCaa2mZRM2f2t6R8D_5FQnZw/join"><img src="https://img.shields.io/badge/support-YouTube%20membership-FF0000?style=flat-square&logo=youtube&logoColor=white" alt="Support PadCast with a YouTube channel membership"></a>
 </p>
 
 <p align="center">
@@ -38,6 +39,11 @@
 | 🔊 **Audio included** | iPad sound plays on your PC, with its own volume slider and mute |
 | 🔴 **Recording** | Saves every session as MP4, straight from the iPad's stream with no re-encoding |
 | 🎥 **Made for OBS** | Clean borderless view for window capture, or send video directly into OBS |
+| 🪟 **Pop-out window** | Put the video in its own small window, pin it on top, pop it back in with one click |
+| 📸 **Screenshots** | One click or shortcut saves a PNG of the video and copies it to the clipboard |
+| ⌨️ **Your shortcuts** | Change every shortcut, use key combinations, even in the background (Stream Deck friendly) |
+| 🎵 **Music mode** | Shows song, artist and cover art when the iPad plays music to your PC |
+| 🔄 **Rotate & flip** | Turn or mirror the picture |
 | 🔌 **Wired option** | Use a USB-C Ethernet adapter on the iPad for the most stable stream |
 | 📦 **Nothing to install** | Unzip and run. Everything it needs is included |
 
@@ -63,10 +69,30 @@
 | <kbd>F5</kbd> | Start / stop the receiver |
 | <kbd>F11</kbd> | Clean view: only the video, borderless fullscreen (great for OBS) |
 | <kbd>Esc</kbd> | Leave clean view |
+| <kbd>Ctrl</kbd> + <kbd>P</kbd> | Pop the video out into its own window / back in |
+| <kbd>Ctrl</kbd> + <kbd>T</kbd> | Pop-out window: always on top on / off |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Screenshot (saved to *Pictures\PadCast* and copied) |
 | <kbd>Ctrl</kbd> + <kbd>M</kbd> | Mute / unmute |
+| <kbd>Ctrl</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> | Volume up / down |
 | <kbd>Ctrl</kbd> + <kbd>L</kbd> | Show / hide the log |
 
 They also work after you click into the video. Scroll over the volume slider to adjust it.
+
+**Change any of them** in ⚙️ *Settings → Keyboard shortcuts*: click a shortcut and press the new keys (combinations like <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F13</kbd> work). Using a **Stream Deck** or macro keys? Turn on *Shortcuts work even when PadCast is in the background*.
+
+## ⚙️ Settings
+
+The gear button at the top of PadCast opens Settings. Everything there is **off unless you turn it on**, except the two harmless ones:
+
+| Setting | Default |
+|---|---|
+| Start PadCast with Windows | Off |
+| Start the receiver when PadCast opens | Off |
+| Tell me about new versions (checks GitHub once a day, **never updates by itself**) | On |
+| Connect / disconnect sound | On |
+| Live stats above the video | Off |
+| Music mode (song + cover art) | On |
+| Rotate / flip | None |
 
 ## 🎛️ Quality presets
 
@@ -146,9 +172,11 @@ Releases are built by GitHub Actions (`.github/workflows/build.yml`):
 Every push builds the zip as a workflow artifact. Pushing a tag publishes a release:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
+
+**Release notes / "What's new":** write `whats-new/<version>.md` before tagging (screenshots go in `whats-new/images/`). The app shows it once after the update, and the workflow uses it as the GitHub release text. See [`whats-new/README.md`](whats-new/README.md).
 
 For development, install UxPlay through MSYS2 and run from source. PadCast finds `C:\msys64\ucrt64\bin\uxplay.exe` automatically:
 
@@ -162,8 +190,9 @@ dotnet run --project src\PadCast
 <summary><b>Project layout</b></summary>
 
 ```
-src/PadCast.Core/      Settings, UxPlay command line + environment, log → status parsing (unit-tested)
-src/PadCast/           WPF app: UI, embedded video, process control, volume, hotkeys, firewall
+src/PadCast.Core/      Settings, UxPlay command line, status/stats/song parsing, hotkeys, Markdown (unit-tested)
+src/PadCast/           WPF app: UI, embedded + pop-out video, process control, volume, hotkeys, settings
+whats-new/             "What's new" notes per version (shown in the app and used as release text)
 tests/                 xUnit tests for PadCast.Core
 setup/                 Install-UxPlay.ps1 (UxPlay via MSYS2, for development)
 ci/                    Release build: UxPlay build, bundling, bundle test, notices
@@ -172,6 +201,12 @@ ci/                    Release build: UxPlay build, bundling, bundle test, notic
 
 Settings are saved to `%APPDATA%\PadCast\settings.json`.
 </details>
+
+## ❤️ Support
+
+PadCast is free and stays free. If it's useful to you, you can support it with a
+**[membership on the wh1zze YouTube channel](https://www.youtube.com/channel/UCaa2mZRM2f2t6R8D_5FQnZw/join)**.
+Starring the repo and reporting bugs helps too!
 
 ## 📄 License
 

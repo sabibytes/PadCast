@@ -22,6 +22,22 @@ public enum VideoSink
     Auto,
 }
 
+public enum VideoRotation
+{
+    None,
+    Left,
+    Right,
+}
+
+public enum VideoFlip
+{
+    None,
+    Horizontal,
+    Vertical,
+    /// <summary>Upside down (180° turn).</summary>
+    Both,
+}
+
 public sealed class ReceiverSettings
 {
     /// <summary>Full path to uxplay.exe. Empty means auto-detect.</summary>
@@ -65,8 +81,51 @@ public sealed class ReceiverSettings
     public bool ObsRtpOutput { get; set; }
     public int ObsRtpPort { get; set; } = 5000;
 
-    /// <summary>Show the client's once-per-second streaming stats in the log.</summary>
+    /// <summary>Show live streaming stats (from the client's once-per-second report) above the video.</summary>
     public bool ShowStreamStats { get; set; }
+
+    public VideoRotation Rotation { get; set; }
+    public VideoFlip Flip { get; set; }
+
+    /// <summary>Show title, artist and cover art when the iPad plays music over AirPlay.</summary>
+    public bool MusicMode { get; set; } = true;
+
+    // ---- App (not passed to UxPlay) ----
+
+    /// <summary>Start PadCast when signing in to Windows. Off unless the user turns it on.</summary>
+    public bool StartWithWindows { get; set; }
+
+    /// <summary>Start the receiver as soon as PadCast opens.</summary>
+    public bool StartReceiverOnLaunch { get; set; }
+
+    /// <summary>Look for a new release on GitHub (about once a day). Never installs anything by itself.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+    public DateTime? LastUpdateCheckUtc { get; set; }
+    /// <summary>A release the user chose to skip, e.g. "0.4.0".</summary>
+    public string SkippedVersion { get; set; } = "";
+
+    /// <summary>Play the Windows connect / disconnect sounds when an iPad connects or leaves.</summary>
+    public bool ConnectSound { get; set; } = true;
+
+    /// <summary>Custom shortcuts by <see cref="HotkeyAction"/> name. An empty value means unbound.</summary>
+    public Dictionary<string, string> KeyBindings { get; set; } = new();
+
+    /// <summary>Shortcuts also work while PadCast is in the background (handy with a Stream Deck).</summary>
+    public bool GlobalHotkeys { get; set; }
+
+    public string ScreenshotFolder { get; set; } = "";
+
+    /// <summary>Last version whose "What's new" the user has seen.</summary>
+    public string LastSeenVersion { get; set; } = "";
+
+    /// <summary>"New" dots the user already clicked away.</summary>
+    public List<string> SeenBadges { get; set; } = new();
+
+    public double PopOutLeft { get; set; } = double.NaN;
+    public double PopOutTop { get; set; } = double.NaN;
+    public double PopOutWidth { get; set; } = 480;
+    public double PopOutHeight { get; set; } = 380;
+    public bool PopOutTopmost { get; set; } = true;
 
     /// <summary>Embed the UxPlay video window inside the PadCast window.</summary>
     public bool EmbedVideo { get; set; } = true;
@@ -80,6 +139,7 @@ public sealed class ReceiverSettings
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new JsonStringEnumConverter() },
     };
 

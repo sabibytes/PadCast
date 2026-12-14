@@ -7,8 +7,11 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using Ellipse = System.Windows.Shapes.Ellipse;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using PadCast.Controls;
 using PadCast.Core;
 using PadCast.Interop;
 using PadCast.Services;
@@ -28,9 +31,30 @@ public partial class MainWindow : Window
     private readonly ConcurrentQueue<string> _pendingLines = new();
     private readonly DispatcherTimer _logTimer;
     private readonly DispatcherTimer _windowTimer;
-    private readonly WindowHotkeys _hotkeys;
+    private readonly HotkeyManager _hotkeys;
     private readonly AppAudioVolume _audio = new();
     private readonly DispatcherTimer _volumeTimer;
+    private readonly DispatcherTimer _tickTimer;
+    private readonly DispatcherTimer _toastTimer;
+    private readonly StreamStats _stats = new();
+    private readonly Version _version;
+    private readonly bool _isUpgrade;
+    private readonly Dictionary<Ellipse, string> _badges;
+
+    private static readonly string NowPlayingDir = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PadCast", "nowplaying");
+    private static readonly string CoverArtFile = System.IO.Path.Combine(NowPlayingDir, "cover.jpg");
+    private static readonly string MetadataFile = System.IO.Path.Combine(NowPlayingDir, "song.txt");
+
+    private PopOutWindow? _popOut;
+    private ReceiverState _lastState = ReceiverState.Stopped;
+    private DateTime? _mirroringSince;
+    private NowPlaying _nowPlaying = new(null, null, null);
+    private DateTime _musicIgnoreBeforeUtc = DateTime.MaxValue;
+    private DateTime _metaStamp, _coverStamp;
+    private ReleaseInfo? _offeredRelease;
+    private string? _lastScreenshot;
+    private bool _closing;
 
     /// <summary>Settings the running receiver was started with (to show the right hints).</summary>
     private ReceiverSettings? _activeSettings;
@@ -43,7 +67,26 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var v = typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0, 0);
+        _version = new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+
+        var hadSettings = File.Exists(SettingsPath);
         _settings = ReceiverSettings.Load(SettingsPath);
+        var lastSeen = AppUpdate.ParseVersion(_settings.LastSeenVersion);
+        _isUpgrade = hadSettings && (lastSeen == null || lastSeen < _version);
+        _badges = new Dictionary<Ellipse, string>
+        {
+            [SettingsBadge] = "0.3.0:settings",
+            [PopOutBadge] = "0.3.0:popout",
+            [ScreenshotBadge] = "0.3.0:screenshot",
+        };
+        if (!hadSettings)
+        {
+            // Brand-new install: everything is new, so no "new" dots and no "What's new".
+            _settings.LastSeenVersion = _version.ToString(3);
+            _settings.SeenBadges.AddRange(_badges.Values);
+        }
+
         if (string.IsNullOrWhiteSpace(_settings.RecordingFolder))
             _settings.RecordingFolder = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "PadCast");
@@ -57,33 +100,73 @@ public partial class MainWindow : Window
         _volumeTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(1500), DispatcherPriority.Background,
             (_, _) => ApplyVolume(), Dispatcher) { IsEnabled = false };
 
+        _tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background,
+            (_, _) => { PollNowPlaying(); UpdateStatsText(); }, Dispatcher) { IsEnabled = false };
+        _toastTimer = new DispatcherTimer(TimeSpan.FromSeconds(6), DispatcherPriority.Background,
+            (_, _) => HideToast(), Dispatcher) { IsEnabled = false };
+        _stats.Updated += UpdateStatsText;
+
         _runner.OutputLine += line => _pendingLines.Enqueue(line);
         _runner.Exited += code => Dispatcher.BeginInvoke(() => OnReceiverExited(code));
         _status.Changed += UpdateStatusUi;
 
-        Loaded += (_, _) =>
-        {
-            LoadToUi();
-            UpdateStatusUi();
-            VersionText.Text = "v" + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "?");
-            Log("PadCast ready. Press Start (F5).");
-            if (FindUxPlay() == null)
-                Log("! uxplay.exe not found. Download the full PadCast release, or run setup\\Install-UxPlay.ps1.");
-        };
+        if (App.Autostarted) WindowState = WindowState.Minimized;
+        Loaded += (_, _) => OnLoaded();
         SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
         PreviewKeyDown += OnKey;
-        _hotkeys = new WindowHotkeys(this);
-        _hotkeys.Add(Key.F5, false, ToggleReceiver);
-        _hotkeys.Add(Key.F11, false, () => SetCleanView(!_cleanView));
-        _hotkeys.Add(Key.Escape, false, () => SetCleanView(false), () => _cleanView);
-        _hotkeys.Add(Key.L, true, () => SetLogVisible(!_logVisible));
-        _hotkeys.Add(Key.M, true, ToggleMute);
+
+        _hotkeys = new HotkeyManager(this)
+        {
+            Bindings = () => _settings.KeyBindings,
+            Global = _settings.GlobalHotkeys,
+        };
+        _hotkeys.Bind(HotkeyAction.StartStop, ToggleReceiver);
+        _hotkeys.Bind(HotkeyAction.CleanView, () => SetCleanView(!_cleanView));
+        _hotkeys.Bind(HotkeyAction.PopOut, TogglePopOut);
+        _hotkeys.Bind(HotkeyAction.AlwaysOnTop, () => _popOut?.TogglePin());
+        _hotkeys.Bind(HotkeyAction.Screenshot, TakeScreenshot);
+        _hotkeys.Bind(HotkeyAction.Mute, ToggleMute);
+        _hotkeys.Bind(HotkeyAction.VolumeUp, () => NudgeVolume(+5));
+        _hotkeys.Bind(HotkeyAction.VolumeDown, () => NudgeVolume(-5));
+        _hotkeys.Bind(HotkeyAction.ToggleLog, () => SetLogVisible(!_logVisible));
+        _hotkeys.BindFixed(new Hotkey(HotkeyModifiers.None, "Escape"), () => SetCleanView(false), () => _cleanView);
+
         Closing += (_, _) =>
         {
+            _closing = true;
+            _popOut?.Close();
             ReadFromUi();
             TrySaveSettings();
             _runner.Stop();
         };
+    }
+
+    private void OnLoaded()
+    {
+        LoadToUi();
+        UpdateStatusUi();
+        UpdateShortcutHints();
+        UpdatePopOutUi();
+        VersionText.Text = "v" + _version.ToString(3);
+        foreach (var (badge, key) in _badges)
+            badge.Visibility = _settings.SeenBadges.Contains(key) ? Visibility.Collapsed : Visibility.Visible;
+
+        Log($"PadCast {_version.ToString(3)} ready. Press Start ({KeyName(HotkeyAction.StartStop, "the button")}).");
+        if (FindUxPlay() == null)
+            Log("! uxplay.exe not found. Download the full PadCast release, or run setup\\Install-UxPlay.ps1.");
+
+        if (App.ScreenshotMode) return;
+        if (_settings.StartWithWindows) Autostart.Repair();
+        TrySaveSettings();
+
+        // Let the window appear first, then do the things that may pop up or take a moment.
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
+        {
+            if (_isUpgrade && !App.Autostarted) ShowWhatsNewOnce();
+            if (_settings.StartReceiverOnLaunch && !_runner.IsRunning && FindUxPlay() != null) StartReceiver();
+            if (_settings.CheckForUpdates && AppUpdate.IsCheckDue(_settings.LastUpdateCheckUtc, DateTime.UtcNow))
+                await CheckForUpdatesAsync(manual: false);
+        });
     }
 
     // ================= Start / stop =================
@@ -128,7 +211,10 @@ public partial class MainWindow : Window
 
         OfferFirewallRuleOnce(exe);
         TrySaveSettings();
-        var args = UxPlayArguments.Build(_settings, DateTime.Now);
+        var music = PrepareNowPlayingFiles();
+        var args = UxPlayArguments.Build(_settings, DateTime.Now,
+            music ? CoverArtFile : null, music ? MetadataFile : null);
+        _stats.Reset();
         Log($"> {exe} {UxPlayArguments.ToDisplayString(args)}");
 
         _activeSettings = _settings.Clone();
@@ -147,6 +233,7 @@ public partial class MainWindow : Window
 
         _windowTimer.IsEnabled = _settings.EmbedVideo && !_settings.ObsRtpOutput;
         _volumeTimer.IsEnabled = _settings.AudioEnabled;
+        _tickTimer.IsEnabled = true;
         SetRestartHint(false);
         UpdateStatusUi();
     }
@@ -155,7 +242,9 @@ public partial class MainWindow : Window
     {
         _windowTimer.IsEnabled = false;
         _volumeTimer.IsEnabled = false;
+        _tickTimer.IsEnabled = false;
         Video.Release();
+        _popOut?.Video.Release();
         _runner.Stop();
         FlushLog();
         Log("Receiver stopped.");
@@ -171,8 +260,11 @@ public partial class MainWindow : Window
         FlushLog();
         _windowTimer.IsEnabled = false;
         _volumeTimer.IsEnabled = false;
+        _tickTimer.IsEnabled = false;
         Video.ForgetDeadChild();
         Video.Release();
+        _popOut?.Video.ForgetDeadChild();
+        _popOut?.Video.Release();
         Log($"! UxPlay stopped unexpectedly (exit code {exitCode}).");
         Log("! Check the lines above. Missing GStreamer plugins? Re-download PadCast or re-run setup\\Install-UxPlay.ps1. " +
             "Renderer crash? Try Direct3D 11 under Advanced.");
@@ -217,18 +309,32 @@ public partial class MainWindow : Window
 
     // ================= Embedded video =================
 
+    /// <summary>The host the video should live in: the pop-out window while it's open.</summary>
+    private VideoHost ActiveHost => _popOut?.Video ?? Video;
+
+    private bool HasVideo => Video.HasLiveChild || _popOut?.Video.HasLiveChild == true;
+
     private void TrackVideoWindow()
     {
         Video.ForgetDeadChild();
-        if (!Video.HasLiveChild && _runner.ProcessId is int pid)
+        _popOut?.Video.ForgetDeadChild();
+        if (_popOut is { } pop && Video.HasLiveChild && pop.Video.HasHandle && pop.IsLoaded)
+        {
+            // Popped out before the video window existed in the pop-out (or the first move failed).
+            pop.SetVideoVisible(true);
+            pop.Video.UpdateLayout();
+            Video.TransferTo(pop.Video);
+        }
+        if (!HasVideo && _runner.ProcessId is int pid)
         {
             var windows = Native.FindProcessWindows(pid);
             if (windows.Count > 0)
             {
-                Video.Visibility = Visibility.Visible;
-                Video.UpdateLayout();
-                if (Video.Adopt(windows[0]))
-                    Log("Video window embedded.");
+                var host = ActiveHost;
+                host.Visibility = Visibility.Visible;
+                host.UpdateLayout();
+                if (host.Adopt(windows[0]))
+                    Log(_popOut != null ? "Video window shown in the pop-out window." : "Video window embedded.");
             }
         }
         UpdateVideoVisibility();
@@ -236,9 +342,471 @@ public partial class MainWindow : Window
 
     private void UpdateVideoVisibility()
     {
-        var showVideo = Video.HasLiveChild;
-        Video.Visibility = showVideo ? Visibility.Visible : Visibility.Collapsed;
-        Placeholder.Visibility = showVideo ? Visibility.Collapsed : Visibility.Visible;
+        var inMain = Video.HasLiveChild;
+        var poppedOut = _popOut != null;
+        var music = !inMain && !poppedOut && !_nowPlaying.IsEmpty && _status.State != ReceiverState.Mirroring;
+        Video.Visibility = inMain ? Visibility.Visible : Visibility.Collapsed;
+        PoppedOutPanel.Visibility = !inMain && poppedOut ? Visibility.Visible : Visibility.Collapsed;
+        MusicPanel.Visibility = music ? Visibility.Visible : Visibility.Collapsed;
+        Placeholder.Visibility = !inMain && !poppedOut && !music ? Visibility.Visible : Visibility.Collapsed;
+        _popOut?.SetVideoVisible(_popOut.Video.HasLiveChild);
+    }
+
+    // ================= Pop-out window =================
+
+    private void PopOut_Click(object sender, RoutedEventArgs e)
+    {
+        MarkBadgeSeen(PopOutBadge);
+        TogglePopOut();
+    }
+
+    private void PopIn_Click(object sender, RoutedEventArgs e) => _popOut?.Close();
+
+    private void TogglePopOut()
+    {
+        if (_popOut != null)
+        {
+            _popOut.Close();
+            return;
+        }
+        if (_cleanView) SetCleanView(false);
+
+        var s = _settings;
+        var w = new PopOutWindow
+        {
+            Width = Math.Max(240, s.PopOutWidth),
+            Height = Math.Max(180, s.PopOutHeight),
+            Topmost = s.PopOutTopmost,
+            PinShortcutText = () => KeyName(HotkeyAction.AlwaysOnTop),
+            PopInShortcutText = () => KeyName(HotkeyAction.PopOut),
+            KeyForwarder = e => _hotkeys.HandleKeyDown(e),
+        };
+        if (IsOnScreen(s.PopOutLeft, s.PopOutTop, w.Width, w.Height))
+        {
+            w.WindowStartupLocation = WindowStartupLocation.Manual;
+            w.Left = s.PopOutLeft;
+            w.Top = s.PopOutTop;
+        }
+        else
+        {
+            w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+        w.UpdatePin();
+        w.SetVideoVisible(false);
+        w.PoppingIn += () => OnPopOutClosing(w);
+        w.ContentRendered += (_, _) =>
+        {
+            // The pop-out's video host exists now: move the running video over.
+            if (!Video.HasLiveChild || _popOut != w) return;
+            w.SetVideoVisible(true);
+            w.Video.UpdateLayout();
+            if (Video.TransferTo(w.Video)) Log("Video popped out.");
+            UpdateVideoVisibility();
+        };
+        _popOut = w;
+        UpdateStatusUi(); // sets the pop-out header
+        w.Show();
+        UpdateVideoVisibility();
+        UpdatePopOutUi();
+    }
+
+    private void OnPopOutClosing(PopOutWindow w)
+    {
+        var bounds = w.WindowState == WindowState.Normal ? new Rect(w.Left, w.Top, w.Width, w.Height) : w.RestoreBounds;
+        _settings.PopOutLeft = bounds.Left;
+        _settings.PopOutTop = bounds.Top;
+        _settings.PopOutWidth = bounds.Width;
+        _settings.PopOutHeight = bounds.Height;
+        _settings.PopOutTopmost = w.Topmost;
+
+        if (w.Video.HasLiveChild)
+        {
+            Video.Visibility = Visibility.Visible;
+            Video.UpdateLayout();
+            if (w.Video.TransferTo(Video)) Log("Video popped back in.");
+        }
+        _popOut = null;
+        UpdateVideoVisibility();
+        UpdatePopOutUi();
+        TrySaveSettings();
+        if (!_closing && WindowState != WindowState.Minimized) Activate();
+    }
+
+    private void UpdatePopOutUi()
+    {
+        var popped = _popOut != null;
+        PopOutIcon.Text = popped ? "\uE73F" : "\uE8A7";
+        PopOutLabel.Text = popped ? "Pop in" : "Pop out";
+        PopOutButton.ToolTip = (popped
+            ? "Put the video back into this window"
+            : "Open the video in its own window (you can pin it on top)") + Hint(HotkeyAction.PopOut);
+    }
+
+    private static bool IsOnScreen(double left, double top, double width, double height)
+    {
+        if (double.IsNaN(left) || double.IsNaN(top)) return false;
+        var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        // At least the title bar has to be reachable.
+        return screen.IntersectsWith(new Rect(left + 40, top, Math.Max(1, width - 80), 30));
+    }
+
+    // ================= Screenshot =================
+
+    private void Screenshot_Click(object sender, RoutedEventArgs e)
+    {
+        MarkBadgeSeen(ScreenshotBadge);
+        TakeScreenshot();
+    }
+
+    private void TakeScreenshot()
+    {
+        var hwnd = ActiveHost.HasLiveChild ? ActiveHost.AdoptedWindow : IntPtr.Zero;
+        if (hwnd == IntPtr.Zero && _runner.ProcessId is int pid && Native.FindProcessWindows(pid) is { Count: > 0 } w)
+            hwnd = w[0];
+        if (hwnd == IntPtr.Zero || _status.State != ReceiverState.Mirroring)
+        {
+            ShowToast("Nothing to capture yet – start mirroring first", success: false);
+            return;
+        }
+        if (_popOut == null && WindowState == WindowState.Minimized)
+        {
+            ShowToast("Restore the window to take a screenshot", success: false);
+            return;
+        }
+        try
+        {
+            var image = ScreenCapture.CaptureWindow(hwnd);
+            if (image == null)
+            {
+                ShowToast("Screenshot failed", success: false);
+                return;
+            }
+            var folder = _settings.ScreenshotFolder.Trim().Length > 0
+                ? _settings.ScreenshotFolder
+                : System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "PadCast");
+            _lastScreenshot = ScreenCapture.SavePng(image, folder, DateTime.Now);
+            try { Clipboard.SetImage(image); } catch (Exception) { /* clipboard busy: the file is saved anyway */ }
+            Log("Screenshot saved: " + _lastScreenshot);
+            ShowToast("Screenshot saved & copied – click to show", success: true);
+        }
+        catch (Exception ex)
+        {
+            Log("! Screenshot failed: " + ex.Message);
+            ShowToast("Screenshot failed", success: false);
+        }
+    }
+
+    private void ShowToast(string text, bool success)
+    {
+        ToastText.Text = text;
+        ToastButton.Tag = success ? _lastScreenshot : null;
+        ToastButton.Visibility = Visibility.Visible;
+        ((TextBlock)((StackPanel)ToastButton.Content).Children[0]).Text = success ? "\uE73E" : "\uE7BA";
+        ((TextBlock)((StackPanel)ToastButton.Content).Children[0]).Foreground =
+            (Brush)FindResource(success ? "Good" : "Warn");
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    private void HideToast()
+    {
+        _toastTimer.Stop();
+        ToastButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void Toast_Click(object sender, RoutedEventArgs e)
+    {
+        if (ToastButton.Tag is string path && File.Exists(path))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        HideToast();
+    }
+
+    // ================= Live stats =================
+
+    private void UpdateStatsText()
+    {
+        var s = _activeSettings;
+        if (s == null || !s.ShowStreamStats || _status.State != ReceiverState.Mirroring)
+        {
+            StatsText.Text = "";
+            StatsText.ToolTip = null;
+            return;
+        }
+        var parts = new List<string> { _status.Codec ?? "Video" };
+        if (_stats.Fps is double fps) parts.Add($"{fps:0} fps");
+        if (_mirroringSince is DateTime since)
+        {
+            var t = DateTime.Now - since;
+            parts.Add(t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss"));
+        }
+        StatsText.Text = string.Join("  ·  ", parts);
+        StatsText.ToolTip = _stats.Values.Count > 0
+            ? "Reported by the iPad:\n" + _stats.Describe()
+            : "Waiting for the iPad's first report…";
+    }
+
+    // ================= Music mode =================
+
+    /// <summary>Clears old song files and returns whether music mode is on for this start.</summary>
+    private bool PrepareNowPlayingFiles()
+    {
+        ClearNowPlaying();
+        if (!_settings.MusicMode || !_settings.AudioEnabled) return false;
+        try
+        {
+            Directory.CreateDirectory(NowPlayingDir);
+            File.Delete(CoverArtFile);
+            File.Delete(MetadataFile);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log("! Music mode is off for this session: " + ex.Message);
+            return false;
+        }
+    }
+
+    private void PollNowPlaying()
+    {
+        if (_activeSettings is not { MusicMode: true }) return;
+        try
+        {
+            var meta = new FileInfo(MetadataFile);
+            if (meta.Exists && meta.LastWriteTimeUtc != _metaStamp && meta.LastWriteTimeUtc > _musicIgnoreBeforeUtc)
+            {
+                _metaStamp = meta.LastWriteTimeUtc;
+                _nowPlaying = NowPlaying.Parse(ReadShared(MetadataFile) is { } bytes
+                    ? System.Text.Encoding.UTF8.GetString(bytes) : null);
+                UpdateNowPlayingUi();
+            }
+            var cover = new FileInfo(CoverArtFile);
+            if (cover.Exists && cover.LastWriteTimeUtc != _coverStamp && cover.LastWriteTimeUtc > _musicIgnoreBeforeUtc)
+            {
+                _coverStamp = cover.LastWriteTimeUtc;
+                var image = cover.Length > 0 ? LoadImage(ReadShared(CoverArtFile)) : null;
+                NowPlayingCover.Source = NowPlayingSmallCover.Source = image;
+            }
+        }
+        catch (IOException)
+        {
+            // UxPlay is writing the file right now; try again next second.
+        }
+    }
+
+    private static byte[]? ReadShared(string path)
+    {
+        using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var ms = new MemoryStream();
+        f.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    private static BitmapImage? LoadImage(byte[]? bytes)
+    {
+        if (bytes == null || bytes.Length < 100) return null; // UxPlay writes a 1-pixel placeholder at first
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = new MemoryStream(bytes);
+            image.DecodePixelWidth = 560;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private void ClearNowPlaying()
+    {
+        _musicIgnoreBeforeUtc = DateTime.UtcNow;
+        _nowPlaying = new NowPlaying(null, null, null);
+        NowPlayingCover.Source = NowPlayingSmallCover.Source = null;
+        UpdateNowPlayingUi();
+    }
+
+    private void UpdateNowPlayingUi()
+    {
+        var np = _nowPlaying;
+        NowPlayingCard.Visibility = np.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
+        NowPlayingTitle.Text = MusicTitle.Text = np.Title ?? "Unknown title";
+        var by = string.Join(" — ", new[] { np.Artist, np.Album }.Where(x => !string.IsNullOrEmpty(x)));
+        NowPlayingArtist.Text = MusicArtist.Text = by;
+        UpdateStatusUi();
+    }
+
+    // ================= Updates =================
+
+    /// <summary>Asks GitHub for the latest release. Shows the banner if there's a newer one. Never installs.</summary>
+    private async Task<string> CheckForUpdatesAsync(bool manual)
+    {
+        try
+        {
+            var latest = await UpdateChecker.GetLatestAsync(_version);
+            _settings.LastUpdateCheckUtc = DateTime.UtcNow;
+            TrySaveSettings();
+            if (latest == null) return "Couldn't read the latest release.";
+            // A manual check also offers a version the user skipped before.
+            if (AppUpdate.ShouldOffer(latest, _version, manual ? null : _settings.SkippedVersion))
+            {
+                ShowUpdateBanner(latest);
+                return $"PadCast {latest.Version.ToString(3)} is available.";
+            }
+            return latest.Version > _version
+                ? $"{latest.Version.ToString(3)} is available (skipped)."
+                : $"You're up to date ({_version.ToString(3)}).";
+        }
+        catch (Exception ex)
+        {
+            if (manual) Log("! Update check failed: " + ex.Message);
+            return "Couldn't reach GitHub. Check your internet connection.";
+        }
+    }
+
+    private void ShowUpdateBanner(ReleaseInfo release)
+    {
+        _offeredRelease = release;
+        UpdateText.Text = $"PadCast {release.Version.ToString(3)} is available. Download it now?";
+        UpdateBanner.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateDownload_Click(object sender, RoutedEventArgs e)
+    {
+        WhatsNew.OpenUrl(_offeredRelease?.Url ?? AppUpdate.ReleasesPage);
+        UpdateBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void UpdateSkip_Click(object sender, RoutedEventArgs e)
+    {
+        if (_offeredRelease != null) _settings.SkippedVersion = _offeredRelease.Version.ToString(3);
+        TrySaveSettings();
+        UpdateBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void UpdateLater_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
+
+    // ================= What's new + "new" dots =================
+
+    private void ShowWhatsNewOnce()
+    {
+        var version = _version.ToString(3);
+        _settings.LastSeenVersion = version;
+        TrySaveSettings();
+        ShowWhatsNew(this);
+    }
+
+    private void ShowWhatsNew(Window owner)
+    {
+        var version = _version.ToString(3);
+        var md = WhatsNew.Load(version);
+        if (md == null && WhatsNew.LoadLatest() is { } latest) (version, md) = latest;
+        if (md == null)
+        {
+            WhatsNew.OpenUrl(AppUpdate.ReleasesPage);
+            return;
+        }
+        var w = new WhatsNewWindow(version, md) { Owner = owner };
+        _hotkeys.Suspended = true;
+        try { w.ShowDialog(); }
+        finally { _hotkeys.Suspended = owner is SettingsWindow; }
+    }
+
+    private void MarkBadgeSeen(Ellipse badge)
+    {
+        if (badge.Visibility != Visibility.Visible) return;
+        badge.Visibility = Visibility.Collapsed;
+        if (_badges.TryGetValue(badge, out var key) && !_settings.SeenBadges.Contains(key))
+        {
+            _settings.SeenBadges.Add(key);
+            TrySaveSettings();
+        }
+    }
+
+    /// <summary>For CI screenshots: opens one of the other windows without blocking.</summary>
+    public Window? OpenForScreenshot(string page)
+    {
+        switch (page)
+        {
+            case "settings":
+                var settings = new SettingsWindow(_settings, _version) { Owner = this };
+                settings.Show();
+                return settings;
+            case "whatsnew" when WhatsNew.LoadLatest() is { } latest:
+                var notes = new WhatsNewWindow(latest.Version, latest.Markdown) { Owner = this };
+                notes.Show();
+                return notes;
+            case "popout":
+                TogglePopOut();
+                return _popOut;
+            default:
+                return null;
+        }
+    }
+
+    // ================= Settings window =================
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        MarkBadgeSeen(SettingsBadge);
+        ReadFromUi();
+        var before = _settings;
+        var dlg = new SettingsWindow(before, _version)
+        {
+            Owner = this,
+            CheckForUpdatesNow = () => CheckForUpdatesAsync(manual: true),
+        };
+        dlg.ShowWhatsNew = () => ShowWhatsNew(dlg);
+        _hotkeys.Suspended = true;
+        bool saved;
+        try { saved = dlg.ShowDialog() == true; }
+        finally { _hotkeys.Suspended = false; }
+        if (!saved) return;
+
+        var after = dlg.Result;
+        // Keep anything that changed meanwhile outside the dialog (update check time, skipped version).
+        after.LastUpdateCheckUtc = before.LastUpdateCheckUtc;
+        after.SkippedVersion = before.SkippedVersion;
+        _settings = after;
+
+        if (after.StartWithWindows != Autostart.IsEnabled() && !Autostart.Set(after.StartWithWindows))
+            Log("! Couldn't change \"Start with Windows\".");
+        _hotkeys.Global = after.GlobalHotkeys;
+        _hotkeys.Refresh();
+        if (_hotkeys.Failed.Count > 0)
+            Log("! These shortcuts are taken by another app and only work inside PadCast: " +
+                string.Join(", ", _hotkeys.Failed));
+        UpdateShortcutHints();
+        _popOut?.UpdatePin();
+
+        if (_runner.IsRunning && _activeSettings is { } a &&
+            (a.Rotation != after.Rotation || a.Flip != after.Flip || a.MusicMode != after.MusicMode ||
+             a.ShowStreamStats != after.ShowStreamStats))
+            SetRestartHint(true);
+        TrySaveSettings();
+        UpdateStatusUi();
+    }
+
+    // ================= Shortcut hints =================
+
+    private string KeyName(HotkeyAction action, string fallback = "") =>
+        _hotkeys.KeyFor(action)?.ToDisplayString() ?? fallback;
+
+    private string Hint(HotkeyAction action) => KeyName(action) is { Length: > 0 } k ? $" ({k})" : "";
+
+    private void UpdateShortcutHints()
+    {
+        StartStopKey.Text = KeyName(HotkeyAction.StartStop);
+        CleanViewButton.ToolTip = "Only the video, borderless fullscreen – for OBS window capture" +
+                                  Hint(HotkeyAction.CleanView) + ". Esc leaves it.";
+        LogToggleButton.ToolTip = "Show or hide the log" + Hint(HotkeyAction.ToggleLog);
+        MuteButton.ToolTip = "Mute / unmute" + Hint(HotkeyAction.Mute);
+        ScreenshotButton.ToolTip = "Save a PNG of the video to Pictures\\PadCast and copy it" + Hint(HotkeyAction.Screenshot);
+        UpdatePopOutUi();
     }
 
     // ================= Status UI =================
@@ -248,6 +816,23 @@ public partial class MainWindow : Window
         var s = _activeSettings ?? _settings;
         var name = s.DeviceName.Trim() + (s.HideHostName ? "" : "@" + Environment.MachineName);
         var state = _status.State;
+        var music = !_nowPlaying.IsEmpty;
+
+        if (state != _lastState)
+        {
+            var wasConnected = _lastState is ReceiverState.Connected or ReceiverState.Mirroring;
+            var isConnected = state is ReceiverState.Connected or ReceiverState.Mirroring;
+            if (s.ConnectSound && !wasConnected && isConnected) Sounds.Connected();
+            if (s.ConnectSound && wasConnected && !isConnected) Sounds.Disconnected();
+            _mirroringSince = state == ReceiverState.Mirroring ? DateTime.Now : null;
+            _lastState = state;
+            if (!isConnected && wasConnected && !_nowPlaying.IsEmpty)
+            {
+                ClearNowPlaying(); // calls back into UpdateStatusUi
+                return;
+            }
+            UpdateStatsText();
+        }
 
         var color = state switch
         {
@@ -280,6 +865,7 @@ public partial class MainWindow : Window
             ReceiverState.Stopped => ("Stopped", "Press Start to go live"),
             ReceiverState.Starting => ("Starting…", "Launching UxPlay"),
             ReceiverState.Waiting => ("Ready", $"Visible as {name}"),
+            ReceiverState.Connected when music => (_status.ClientName ?? "iPad", "Playing music"),
             ReceiverState.Connected => ("Connecting…", _status.ClientName ?? "iPad"),
             ReceiverState.Mirroring => (_status.ClientName ?? "iPad",
                 $"Mirroring · {_status.Codec}{recording}"),
@@ -313,6 +899,15 @@ public partial class MainWindow : Window
         Title = state == ReceiverState.Mirroring
             ? $"PadCast – {_status.ClientName}" + (s.RecordToMp4 ? " (recording)" : "")
             : "PadCast";
+        _popOut?.SetHeader(
+            state == ReceiverState.Mirroring ? _status.ClientName ?? "iPad" : "PadCast",
+            state switch
+            {
+                ReceiverState.Stopped => "The receiver is stopped.",
+                ReceiverState.Mirroring when !s.EmbedVideo || s.ObsRtpOutput =>
+                    "The video isn't shown in PadCast (see Advanced / OBS).",
+                _ => "Waiting for video…",
+            });
 
         UpdateVideoVisibility();
     }
@@ -335,6 +930,14 @@ public partial class MainWindow : Window
     }
 
     private void Mute_Click(object sender, RoutedEventArgs e) => ToggleMute();
+
+    private void NudgeVolume(int delta)
+    {
+        if (_settings.Muted && delta > 0) _settings.Muted = false;
+        VolumeSlider.Value = Math.Clamp(VolumeSlider.Value + delta, 0, 100);
+        UpdateVolumeUi();
+        ApplyVolume();
+    }
 
     private void ToggleMute()
     {
@@ -368,6 +971,7 @@ public partial class MainWindow : Window
         while (_pendingLines.TryDequeue(out var line))
         {
             if (line.Length == 0) continue;
+            if (_activeSettings?.ShowStreamStats == true && _stats.ProcessLine(line)) continue;
             var isError = _status.ProcessLine(line);
             AddLogLine($"{stamp}  {(isError ? "! " : "")}{line}", scroll: false);
         }
@@ -414,7 +1018,6 @@ public partial class MainWindow : Window
         SinkCombo.SelectedIndex = (int)s.VideoSink;
         EmbedCheck.IsChecked = s.EmbedVideo;
         FixedPortsCheck.IsChecked = s.FixedPorts;
-        StatsCheck.IsChecked = s.ShowStreamStats;
         PinBox.Text = s.Pin;
         ExtraArgsBox.Text = s.ExtraArguments;
         VolumeSlider.Value = Math.Clamp(s.Volume, 0, 100);
@@ -445,7 +1048,6 @@ public partial class MainWindow : Window
         s.VideoSink = (VideoSink)Math.Max(0, SinkCombo.SelectedIndex);
         s.EmbedVideo = EmbedCheck.IsChecked == true;
         s.FixedPorts = FixedPortsCheck.IsChecked == true;
-        s.ShowStreamStats = StatsCheck.IsChecked == true;
         s.Pin = PinBox.Text.Trim();
         s.ExtraArguments = ExtraArgsBox.Text.Trim();
     }
@@ -564,6 +1166,7 @@ public partial class MainWindow : Window
             _savedState = WindowState;
             SidebarColumn.Width = new GridLength(0);
             Sidebar.Visibility = Visibility.Collapsed;
+            VideoToolbar.Visibility = Visibility.Collapsed;
             ShowLogRows(false);
             WindowState = WindowState.Normal; // needed so a borderless maximize covers the taskbar
             WindowStyle = WindowStyle.None;
@@ -575,6 +1178,7 @@ public partial class MainWindow : Window
             WindowState = _savedState;
             SidebarColumn.Width = new GridLength(340);
             Sidebar.Visibility = Visibility.Visible;
+            VideoToolbar.Visibility = Visibility.Visible;
             ShowLogRows(_logVisible);
         }
         _hotkeys.Refresh();
@@ -598,29 +1202,7 @@ public partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        switch (key)
-        {
-            case Key.F5:
-                ToggleReceiver();
-                e.Handled = true;
-                break;
-            case Key.F11:
-                SetCleanView(!_cleanView);
-                e.Handled = true;
-                break;
-            case Key.Escape when _cleanView:
-                SetCleanView(false);
-                e.Handled = true;
-                break;
-            case Key.L when Keyboard.Modifiers == ModifierKeys.Control:
-                SetLogVisible(!_logVisible);
-                e.Handled = true;
-                break;
-            case Key.M when Keyboard.Modifiers == ModifierKeys.Control:
-                ToggleMute();
-                e.Handled = true;
-                break;
-        }
+        // Fallback for shortcuts Windows didn't let us register (taken by another app, or F12).
+        if (_hotkeys.HandleKeyDown(e)) e.Handled = true;
     }
 }

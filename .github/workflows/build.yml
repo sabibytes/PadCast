@@ -125,22 +125,24 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $png = "$env:RUNNER_TEMP/screenshot.png"
-          $p = Start-Process "$env:RUNNER_TEMP/out/PadCast/PadCast.exe" -ArgumentList '--screenshot', $png -PassThru
-          if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'PadCast did not exit' }
-          if (-not (Test-Path $png)) { throw 'No screenshot written' }
-          Write-Host ("Screenshot: {0:N0} bytes" -f (Get-Item $png).Length)
-          # Printed into the log so it can be checked without downloading artifacts.
-          Write-Host '----- BEGIN SCREENSHOT BASE64 -----'
-          [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)) -split '(.{1,4000})' | Where-Object { $_ } | ForEach-Object { Write-Host $_ }
-          Write-Host '----- END SCREENSHOT BASE64 -----'
-          Move-Item $png "$env:RUNNER_TEMP/ui-screenshot.png"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/ui" | Out-Null
+          foreach ($page in 'main', 'settings', 'whatsnew', 'popout') {
+            $png = "$env:RUNNER_TEMP/ui/$page.png"
+            $p = Start-Process "$env:RUNNER_TEMP/out/PadCast/PadCast.exe" -ArgumentList '--screenshot', $png, '--show', $page -PassThru
+            if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw "PadCast did not exit ($page)" }
+            if (-not (Test-Path $png)) { throw "No screenshot written ($page)" }
+            Write-Host ("Screenshot {0}: {1:N0} bytes" -f $page, (Get-Item $png).Length)
+            # Printed into the log so it can be checked without downloading artifacts.
+            Write-Host "----- BEGIN SCREENSHOT BASE64 $page -----"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)) -split '(.{1,4000})' | Where-Object { $_ } | ForEach-Object { Write-Host $_ }
+            Write-Host "----- END SCREENSHOT BASE64 $page -----"
+          }
 
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: ui-screenshot
-          path: ${{ runner.temp }}/ui-screenshot.png
+          name: ui-screenshots
+          path: ${{ runner.temp }}/ui
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
@@ -149,17 +151,42 @@ jobs:
           path: ${{ steps.zip.outputs.folder }}
           if-no-files-found: error
 
+      # Release text = download instructions + whats-new/<version>.md (the same notes the app shows),
+      # with its image paths turned into links to the pictures in this tag of the repository.
+      - name: Release notes
+        id: notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          $body = @"
+          **Download ``${{ steps.zip.outputs.name }}``, unzip it, and run ``PadCast\PadCast.exe``.**
+          Nothing else to install. Windows 10/11, 64-bit.
+
+          💡 To skip the "Windows protected your PC" popup: before unzipping, right-click the zip →
+          **Properties** → tick **Unblock** → **OK**.
+
+          Then on your iPad/iPhone: Control Center → Screen Mirroring → PadCast.
+
+          "@
+          $notes = "whats-new/$v.md"
+          if (Test-Path $notes) {
+            $base = "https://raw.githubusercontent.com/${{ github.repository }}/$env:GITHUB_REF_NAME/whats-new/"
+            $md = Get-Content $notes -Raw
+            $md = [regex]::Replace($md, '<!--.*?-->', '', 'Singleline')
+            $md = [regex]::Replace($md, '!\[([^\]]*)\]\((?!https?://)\.?/?([^)\s]+)\)', "![`$1]($base`$2)")
+            $body += "`n---`n`n" + $md.Trim() + "`n"
+          } else {
+            Write-Host "No $notes - release text without notes."
+          }
+          $body | Set-Content "$env:RUNNER_TEMP/release-notes.md" -Encoding utf8
+          Get-Content "$env:RUNNER_TEMP/release-notes.md"
+          "path=$env:RUNNER_TEMP/release-notes.md" >> $env:GITHUB_OUTPUT
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ steps.zip.outputs.path }}
           generate_release_notes: true
-          body: |
-            **Download `${{ steps.zip.outputs.name }}`, unzip it, and run `PadCast\PadCast.exe`.**
-            Nothing else to install. Windows 10/11, 64-bit.
-
-            💡 To skip the "Windows protected your PC" popup: before unzipping, right-click the zip →
-            **Properties** → tick **Unblock** → **OK**.
-
-            Then on your iPad/iPhone: Control Center → Screen Mirroring → PadCast.
+          body_path: ${{ steps.notes.outputs.path }}

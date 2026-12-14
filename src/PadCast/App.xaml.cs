@@ -8,8 +8,19 @@ namespace PadCast;
 
 public partial class App : Application
 {
+    /// <summary>Where "Support PadCast" goes: channel memberships on the wh1zze YouTube channel.</summary>
+    public const string SupportUrl = "https://www.youtube.com/channel/UCaa2mZRM2f2t6R8D_5FQnZw/join";
+
+    /// <summary>Started with --screenshot (CI): no update check, no popups.</summary>
+    public static bool ScreenshotMode { get; private set; }
+
+    /// <summary>Started by Windows at sign-in (--autostart): open minimized.</summary>
+    public static bool Autostarted { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        Autostarted = e.Args.Contains(Services.Autostart.Argument);
+        ScreenshotMode = e.Args.Contains("--screenshot");
         base.OnStartup(e);
 
         // "PadCast.exe --screenshot out.png" renders the main window to a PNG and exits.
@@ -24,10 +35,18 @@ public partial class App : Application
             {
                 Activated -= OnFirstActivated;
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                var page = Array.IndexOf(e.Args, "--show") is var j and >= 0 && j + 1 < e.Args.Length ? e.Args[j + 1] : "main";
+                Window? target = null;
                 timer.Tick += (_, _) =>
                 {
+                    // First tick: open the requested window. Next tick: take the picture.
+                    if (target == null && page != "main" && MainWindow is PadCast.MainWindow main)
+                    {
+                        target = main.OpenForScreenshot(page) ?? main;
+                        return;
+                    }
                     timer.Stop();
-                    SaveScreenshot(MainWindow!, path);
+                    SaveScreenshot(target ?? MainWindow!, path);
                     Shutdown();
                 };
                 timer.Start();

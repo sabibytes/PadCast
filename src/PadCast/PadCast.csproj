@@ -9,8 +9,14 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyTitle>PadCast – AirPlay receiver for Windows</AssemblyTitle>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- "What's new" notes and their images, shown once after an update (see whats-new/README.md). -->
+    <EmbeddedResource Include="..\..\whats-new\**\*.md;..\..\whats-new\**\*.png;..\..\whats-new\**\*.jpg;..\..\whats-new\**\*.gif"
+                      Exclude="..\..\whats-new\README.md"
+                      LogicalName="whats-new/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PadCast.Core\PadCast.Core.csproj" />
   </ItemGroup>

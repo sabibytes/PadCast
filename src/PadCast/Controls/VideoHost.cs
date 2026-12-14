@@ -67,6 +67,26 @@ public sealed class VideoHost : HwndHost
         return true;
     }
 
+    /// <summary>
+    /// Moves the adopted window straight into another host (pop out / pop back in) without it ever
+    /// showing up as a separate desktop window. The target must already have its window handle.
+    /// </summary>
+    public bool TransferTo(VideoHost target)
+    {
+        if (!HasLiveChild || target._host == IntPtr.Zero || ReferenceEquals(target, this)) return false;
+        target.Release();
+        var child = _child;
+        if (SetParent(child, target._host) == IntPtr.Zero && Marshal.GetLastWin32Error() != 0) return false;
+        target._child = child;
+        target._childOriginalStyle = _childOriginalStyle;
+        target._childOriginalExStyle = _childOriginalExStyle;
+        _child = IntPtr.Zero;
+        target.FitChild(SWP_SHOWWINDOW);
+        return true;
+    }
+
+    public bool HasHandle => _host != IntPtr.Zero;
+
     /// <summary>Gives the adopted window back to the desktop as a normal window.</summary>
     public void Release()
     {

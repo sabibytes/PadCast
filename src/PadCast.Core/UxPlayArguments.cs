@@ -50,7 +50,10 @@ public static class UxPlayArguments
         Regex.IsMatch(pin, "^[0-9]{4}$") && pin != "0000";
 
     /// <param name="now">Used for the recording file name.</param>
-    public static List<string> Build(ReceiverSettings s, DateTime now)
+    /// <param name="coverArtFile">Where UxPlay writes cover art (music mode), or null.</param>
+    /// <param name="metadataFile">Where UxPlay writes song info (music mode), or null.</param>
+    public static List<string> Build(ReceiverSettings s, DateTime now,
+        string? coverArtFile = null, string? metadataFile = null)
     {
         var args = new List<string> { "-n", s.DeviceName.Trim() };
         if (s.HideHostName) args.Add("-nh");
@@ -103,6 +106,25 @@ public static class UxPlayArguments
         {
             args.Add("-mp4");
             args.Add(Path.Combine(s.RecordingFolder, $"PadCast_{now:yyyy-MM-dd_HH-mm-ss}"));
+        }
+
+        if (s.Rotation != VideoRotation.None)
+        {
+            args.Add("-r");
+            args.Add(s.Rotation == VideoRotation.Left ? "L" : "R");
+        }
+        if (s.Flip != VideoFlip.None)
+        {
+            args.Add("-f");
+            args.Add(s.Flip switch { VideoFlip.Horizontal => "H", VideoFlip.Vertical => "V", _ => "I" });
+        }
+
+        if (s.MusicMode && s.AudioEnabled && coverArtFile != null && metadataFile != null)
+        {
+            args.Add("-ca");
+            args.Add(coverArtFile);
+            args.Add("-md");
+            args.Add(metadataFile);
         }
 
         if (s.ShowStreamStats) args.Add("-FPSdata");
