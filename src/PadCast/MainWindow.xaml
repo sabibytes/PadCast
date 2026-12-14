@@ -17,7 +17,11 @@
       <DockPanel>
         <!-- Header + start button stay pinned at the top -->
         <StackPanel DockPanel.Dock="Top" Margin="18,16,18,8">
-          <TextBlock Text="PadCast" FontSize="24" FontWeight="Bold"/>
+          <DockPanel>
+            <TextBlock x:Name="VersionText" DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="0,0,0,4"
+                       Style="{StaticResource Hint}"/>
+            <TextBlock Text="PadCast" FontSize="24" FontWeight="Bold"/>
+          </DockPanel>
           <TextBlock Text="AirPlay receiver for your iPad" Style="{StaticResource Hint}"/>
 
           <Border Background="{StaticResource Field}" CornerRadius="6" Padding="10,8" Margin="0,14,0,8">

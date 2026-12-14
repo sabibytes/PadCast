@@ -1,0 +1,136 @@
+name: Build
+
+# Every push/PR: run tests and build the Windows bundle (downloadable as a workflow artifact).
+# Pushing a tag like v0.2.0: also publish a GitHub Release with PadCast-<version>-win-x64.zip.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      uxplay_ref:
+        description: UxPlay branch, tag or commit to bundle
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  # UxPlay 1.74 (has its own mDNS, so no Apple Bonjour install is needed). Change deliberately.
+  UXPLAY_REF: ${{ inputs.uxplay_ref || '5f22d59de902a3ce41c24ad76780ae5b97a53ce1' }}
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test tests/PadCast.Core.Tests -c Release
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME.Substring(1) }
+          else { $v = "0.0.0-dev.$env:GITHUB_RUN_NUMBER" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version: $v"
+
+      - name: Set up MSYS2
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-libplist
+            mingw-w64-ucrt-x86_64-gstreamer
+            mingw-w64-ucrt-x86_64-gst-plugins-base
+            mingw-w64-ucrt-x86_64-gst-plugins-good
+            mingw-w64-ucrt-x86_64-gst-plugins-bad
+            mingw-w64-ucrt-x86_64-gst-libav
+
+      - name: Build UxPlay
+        shell: msys2 {0}
+        run: bash ci/build-uxplay.sh "$UXPLAY_REF" "$(cygpath -u "$RUNNER_TEMP")/uxplay-src"
+
+      - name: Bundle UxPlay with its DLLs and plugins
+        shell: msys2 {0}
+        run: |
+          t="$(cygpath -u "$RUNNER_TEMP")"
+          bash ci/bundle-uxplay.sh "$t/uxplay-src/build" "$t/uxplay-bundle"
+
+      - name: Test the bundle without MSYS2
+        shell: pwsh
+        run: >-
+          ./ci/Test-Bundle.ps1
+          -Bundle "$env:RUNNER_TEMP/uxplay-bundle"
+          -GstInspect "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin\gst-inspect-1.0.exe"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish PadCast
+        shell: pwsh
+        run: >-
+          dotnet publish src/PadCast/PadCast.csproj -c Release -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.version }}
+          -o "$env:RUNNER_TEMP/out/PadCast"
+
+      - name: Assemble zip
+        id: zip
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/out/PadCast"
+          Copy-Item -Recurse "$env:RUNNER_TEMP/uxplay-bundle" "$dir/uxplay"
+          Copy-Item LICENSE "$dir/LICENSE.txt"
+          Copy-Item ci/README.txt "$dir/README.txt"
+          $commit = (Get-Content "$env:RUNNER_TEMP/uxplay-bundle/licenses/uxplay-commit.txt").Trim()
+          (Get-Content ci/THIRD-PARTY-NOTICES.txt -Raw).Replace('{UXPLAY_COMMIT}', $commit) |
+            Set-Content "$dir/THIRD-PARTY-NOTICES.txt" -NoNewline
+          $name = "PadCast-${{ steps.version.outputs.version }}-win-x64.zip"
+          Compress-Archive -Path $dir -DestinationPath "$env:RUNNER_TEMP/$name" -CompressionLevel Optimal
+          "path=$env:RUNNER_TEMP/$name" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          Write-Host ("{0}: {1:N1} MB" -f $name, ((Get-Item "$env:RUNNER_TEMP/$name").Length / 1MB))
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: ${{ steps.zip.outputs.path }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.zip.outputs.path }}
+          generate_release_notes: true
+          body: |
+            **Download `${{ steps.zip.outputs.name }}`, unzip it, and run `PadCast\PadCast.exe`.**
+            Nothing else to install. Windows 10/11, 64-bit.
+
+            Then on your iPad/iPhone: Control Center → Screen Mirroring → PadCast.

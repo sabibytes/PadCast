@@ -10,29 +10,38 @@ iPad ──AirPlay (Wi-Fi or Ethernet)──► uxplay.exe ──video window─
                                           └── optional: MP4 recording / RTP to OBS
 ```
 
-## Requirements
+## Download
 
-- Windows 10 or 11, 64-bit
-- [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) to run the app, or the .NET 8 SDK to build it
-- iPad and PC on the same network, with the PC's network set to **Private**, not Public
+**[⬇ Download the latest release](https://github.com/sabibytes/PadCast/releases/latest)** and pick `PadCast-<version>-win-x64.zip`.
 
-## Setup (once)
+1. Unzip it anywhere and start `PadCast\PadCast.exe`. Nothing else to install.
+   If SmartScreen warns you, click *More info → Run anyway*. PadCast is a free hobby project and isn't code-signed.
+2. Press **Start**. The first time, PadCast asks to add a Windows Firewall rule. Say yes.
 
-**1. Install UxPlay.** This installs MSYS2, GStreamer and the compiler, then builds UxPlay. It takes about 10–20 minutes the first time:
+Requirements: Windows 10 or 11 (64-bit), and the iPad and PC on the same network with the PC's network set to **Private**, not Public.
+
+## Building it yourself
+
+The release zip is built by GitHub Actions (`.github/workflows/build.yml`):
+
+1. `ci/build-uxplay.sh` builds UxPlay in MSYS2 at a pinned commit, with PadCast's one-line log patch.
+2. `ci/bundle-uxplay.sh` copies `uxplay.exe` plus only the GStreamer plugins and DLLs it needs.
+3. `ci/Test-Bundle.ps1` checks that bundle on Windows with MSYS2 removed from PATH: every required element must load and `uxplay.exe` must start.
+4. PadCast is published as a self-contained single `PadCast.exe` and zipped together with the bundle.
+
+Every push builds the zip as a workflow artifact. Pushing a tag like `v0.2.0` also publishes a GitHub Release:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+For development on your own PC without the bundle, install UxPlay through MSYS2 and run PadCast from source. PadCast finds `C:\msys64\ucrt64\bin\uxplay.exe` automatically:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup\Install-UxPlay.ps1
+dotnet run --project src\PadCast
 ```
-
-Run it again any time to update UxPlay. The script also offers to add the Windows Firewall rule.
-
-**2. Build PadCast:**
-
-```powershell
-dotnet publish src\PadCast -c Release -r win-x64 --self-contained false -o publish
-```
-
-Then start `publish\PadCast.exe`. You can also open `PadCast.sln` in Visual Studio or Rider and press Run.
 
 ## Use
 
@@ -75,21 +84,27 @@ Tick **Record every session to MP4**. UxPlay saves the iPad's original H.264/HEV
 ## Troubleshooting
 
 - **The iPad doesn't list PadCast:** use *Advanced → Allow through Windows Firewall*, make sure the network is *Private*, and check the router has no "AP/client isolation" turned on (common on guest Wi-Fi).
-- **"UxPlay stopped unexpectedly":** read the log. Missing GStreamer plugins means you should re-run the setup script. If the renderer crashes, choose *Direct3D 11* under Advanced.
+- **"UxPlay stopped unexpectedly":** read the log. Missing GStreamer plugins means you should re-download the release (or re-run the setup script if you use MSYS2). If the renderer crashes, choose *Direct3D 11* under Advanced.
 - **The video opens in its own window:** turn on *Show video inside this window* under Advanced. Embedding moves UxPlay's window into PadCast. If your GPU driver doesn't like that, turn it off and use Alt+Enter in UxPlay's window for fullscreen.
 - **DRM apps (Netflix, Disney+, …) are black:** Apple blocks these from mirroring on purpose.
 
 ## Project layout
 
 ```
-src/PadCast.Core/      Settings, UxPlay command line, log → status parsing (cross-platform, unit-tested)
+src/PadCast.Core/      Settings, UxPlay command line + environment, log → status parsing (cross-platform, unit-tested)
 src/PadCast/           WPF app: window, embedded video (HwndHost), process control, hotkeys, firewall
 tests/                 xUnit tests for PadCast.Core
-setup/                 Install-UxPlay.ps1
+setup/                 Install-UxPlay.ps1 (UxPlay via MSYS2, for development)
+ci/                    Release build: UxPlay build, bundling, bundle test, notices
+.github/workflows/     GitHub Actions: tests, Windows bundle, releases
 ```
 
 Settings are saved to `%APPDATA%\PadCast\settings.json`.
 
-## License note
+## License
 
-UxPlay is GPL-3.0. PadCast runs `uxplay.exe` as a separate program and doesn't include or link its code. If you ever distribute a bundle that includes `uxplay.exe`, the GPL applies to that copy of UxPlay. AirPlay is a trademark of Apple Inc. This project isn't affiliated with Apple.
+PadCast is licensed under the [MIT License](LICENSE).
+
+Release zips also contain UxPlay (GPL-3.0) and GStreamer/FFmpeg libraries from MSYS2 (mostly LGPL). These run as a separate program and keep their own licenses. Each release includes `THIRD-PARTY-NOTICES.txt` with the exact UxPlay commit, PadCast's patch, and the MSYS2 package versions, plus where to get their source code.
+
+AirPlay is a trademark of Apple Inc. PadCast is not affiliated with or endorsed by Apple.

@@ -66,6 +66,9 @@ public sealed class ReceiverSettings
     /// <summary>Embed the UxPlay video window inside the PadCast window.</summary>
     public bool EmbedVideo { get; set; } = true;
 
+    /// <summary>uxplay.exe path PadCast last offered (or added) a firewall rule for, so it asks only once.</summary>
+    public string FirewallPromptedFor { get; set; } = "";
+
     /// <summary>Extra raw arguments appended at the end, for advanced users.</summary>
     public string ExtraArguments { get; set; } = "";
 

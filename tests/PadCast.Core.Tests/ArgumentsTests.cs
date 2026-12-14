@@ -97,3 +97,41 @@ public class ArgumentsTests
         Assert.Equal(expected, UxPlayLocator.Find("", exists: p => p == expected));
     }
 }
+
+public class EnvironmentTests
+{
+    private static readonly string App = Path.Combine(Path.GetTempPath(), "PadCastApp");
+
+    [Fact]
+    public void Bundled_UsesOnlyOwnPlugins_AndOwnRegistry()
+    {
+        var exe = Path.Combine(App, "uxplay", "bin", "uxplay.exe");
+        Assert.True(UxPlayEnvironment.IsBundled(exe, App));
+        var env = UxPlayEnvironment.For(exe, App, "/cache", "/somewhere/else");
+
+        Assert.Equal(Path.Combine(App, "uxplay", "lib", "gstreamer-1.0"), env["GST_PLUGIN_SYSTEM_PATH_1_0"]);
+        Assert.Null(env["GST_PLUGIN_PATH"]);
+        Assert.Equal(Path.Combine("/cache", "gstreamer-registry.bin"), env["GST_REGISTRY_1_0"]);
+        Assert.StartsWith(Path.Combine(App, "uxplay", "bin"), env["PATH"]);
+        Assert.DoesNotContain("/somewhere/else", env["PATH"]);
+        Assert.Equal(Path.Combine(App, "uxplay", "libexec", "gstreamer-1.0", "gst-plugin-scanner.exe"), env["GST_PLUGIN_SCANNER"]);
+    }
+
+    [Fact]
+    public void Msys2_KeepsUserPath()
+    {
+        var exe = Path.Combine("/msys64", "ucrt64", "bin", "uxplay.exe");
+        Assert.False(UxPlayEnvironment.IsBundled(exe, App));
+        var env = UxPlayEnvironment.For(exe, App, "/cache", "/usr/bin", _ => true);
+        Assert.EndsWith("/usr/bin", env["PATH"]);
+        Assert.Equal(Path.GetFullPath(Path.Combine("/msys64", "ucrt64", "lib", "gstreamer-1.0")), env["GST_PLUGIN_PATH"]);
+        Assert.False(env.ContainsKey("GST_REGISTRY"));
+    }
+
+    [Fact]
+    public void Locator_PrefersBundledCopy()
+    {
+        var bundled = Path.Combine(App, "uxplay", "bin", "uxplay.exe");
+        Assert.Equal(bundled, UxPlayLocator.Find("", App, p => true));
+    }
+}

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using PadCast.Core;
 using PadCast.Interop;
 
 namespace PadCast.Services;
@@ -38,12 +39,16 @@ public sealed class UxPlayRunner : IDisposable
         };
         foreach (var a in arguments) psi.ArgumentList.Add(a);
 
-        // Make sure the MSYS2 DLLs and GStreamer plugins next to uxplay.exe are found.
-        var path = Environment.GetEnvironmentVariable("PATH") ?? "";
-        psi.Environment["PATH"] = exeDir + Path.PathSeparator + path;
-        var pluginDir = Path.GetFullPath(Path.Combine(exeDir, "..", "lib", "gstreamer-1.0"));
-        if (Directory.Exists(pluginDir) && !psi.Environment.ContainsKey("GST_PLUGIN_PATH"))
-            psi.Environment["GST_PLUGIN_PATH"] = pluginDir;
+        var cacheDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PadCast");
+        Directory.CreateDirectory(cacheDir);
+        var env = UxPlayEnvironment.For(exePath, AppContext.BaseDirectory, cacheDir,
+            Environment.GetEnvironmentVariable("PATH") ?? "");
+        foreach (var (name, value) in env)
+        {
+            if (value == null) psi.Environment.Remove(name);
+            else psi.Environment[name] = value;
+        }
 
         var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         process.OutputDataReceived += (_, e) => { if (e.Data != null) OutputLine?.Invoke(e.Data); };

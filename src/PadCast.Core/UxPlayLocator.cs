@@ -5,8 +5,9 @@ public static class UxPlayLocator
 {
     public static IEnumerable<string> Candidates(string? appDirectory = null)
     {
+        // The copy bundled with release builds comes first.
         if (!string.IsNullOrEmpty(appDirectory))
-            yield return Path.Combine(appDirectory, "uxplay", "uxplay.exe");
+            yield return Path.Combine(appDirectory, UxPlayEnvironment.BundleFolder, "bin", "uxplay.exe");
 
         foreach (var root in new[] { @"C:\msys64", @"D:\msys64" })
         foreach (var env in new[] { "ucrt64", "mingw64", "clangarm64" })

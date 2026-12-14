@@ -57,9 +57,10 @@ public partial class MainWindow : Window
         {
             LoadToUi();
             UpdateStatusUi();
+            VersionText.Text = "v" + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "?");
             Log("PadCast ready. Press Start (F5).");
             if (FindUxPlay() == null)
-                Log("! uxplay.exe not found. Run setup\\Install-UxPlay.ps1, or pick it under Advanced.");
+                Log("! uxplay.exe not found. Download the full PadCast release, or run setup\\Install-UxPlay.ps1.");
         };
         PreviewKeyDown += OnKey;
         _hotkeys = new WindowHotkeys(this);
@@ -99,8 +100,8 @@ public partial class MainWindow : Window
         if (exe == null)
         {
             MessageBox.Show(this,
-                "uxplay.exe wasn't found.\n\nRun setup\\Install-UxPlay.ps1 once to install it, " +
-                "or choose its location under Advanced.",
+                "uxplay.exe wasn't found.\n\nDownload the full PadCast release from GitHub (it includes UxPlay), " +
+                "or run setup\\Install-UxPlay.ps1, or choose uxplay.exe under Advanced.",
                 "PadCast", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -115,6 +116,7 @@ public partial class MainWindow : Window
             }
         }
 
+        OfferFirewallRuleOnce(exe);
         TrySaveSettings();
         var args = UxPlayArguments.Build(_settings, DateTime.Now);
         Log($"> {exe} {UxPlayArguments.ToDisplayString(args)}");
@@ -159,11 +161,36 @@ public partial class MainWindow : Window
         Video.ForgetDeadChild();
         Video.Release();
         Log($"! UxPlay stopped unexpectedly (exit code {exitCode}).");
-        Log("! Check the lines above. Missing GStreamer plugins? Re-run setup\\Install-UxPlay.ps1. " +
+        Log("! Check the lines above. Missing GStreamer plugins? Re-download PadCast or re-run setup\\Install-UxPlay.ps1. " +
             "Renderer crash? Try Direct3D 11 under Advanced.");
         _status.OnProcessExited();
         _activeSettings = null;
         UpdateStatusUi();
+    }
+
+    /// <summary>
+    /// The first time a given uxplay.exe is started, offer to add the firewall rule.
+    /// Without it, Windows blocks the iPad's connection (or shows its own confusing prompt).
+    /// </summary>
+    private void OfferFirewallRuleOnce(string exe)
+    {
+        if (string.Equals(_settings.FirewallPromptedFor, exe, StringComparison.OrdinalIgnoreCase)) return;
+        _settings.FirewallPromptedFor = exe;
+
+        var answer = MessageBox.Show(this,
+            "Windows Firewall has to allow PadCast's AirPlay receiver, or your iPad won't be able to connect.\n\n" +
+            "Add the firewall rule now? Windows will ask for administrator permission.\n\n" +
+            "(You can do this later under Advanced → Allow through Windows Firewall.)",
+            "PadCast – first start", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Yes) AddFirewallRule(exe);
+    }
+
+    private void AddFirewallRule(string exe)
+    {
+        Log(FirewallHelper.AddRule(exe)
+            ? $"Firewall rule \"{FirewallHelper.RuleName}\" added for Private networks."
+            : "! Firewall rule was not added (prompt cancelled or failed).");
+        Log("Tip: your network must be set to Private in Windows settings, not Public.");
     }
 
     private void Apply_Click(object sender, RoutedEventArgs e)
@@ -374,7 +401,9 @@ public partial class MainWindow : Window
     private void UpdateUxPlayFound()
     {
         var found = FindUxPlay();
-        UxPlayFoundText.Text = found == null ? "Not found – run setup\\Install-UxPlay.ps1" : "Using " + found;
+        UxPlayFoundText.Text = found == null
+            ? "Not found – download the full release or run setup\\Install-UxPlay.ps1"
+            : (UxPlayEnvironment.IsBundled(found, AppContext.BaseDirectory) ? "Using the bundled UxPlay" : "Using " + found);
     }
 
     private void SetRestartHint(bool show)
@@ -420,10 +449,8 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "Find uxplay.exe first.", "PadCast");
             return;
         }
-        Log(FirewallHelper.AddRule(exe)
-            ? $"Firewall rule \"{FirewallHelper.RuleName}\" added for Private networks."
-            : "! Firewall rule was not added (prompt cancelled or failed).");
-        Log("Tip: your network must be set to Private in Windows settings, not Public.");
+        _settings.FirewallPromptedFor = exe;
+        AddFirewallRule(exe);
     }
 
     // ================= View: clean view + log =================

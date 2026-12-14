@@ -1,0 +1,26 @@
+PadCast – third-party software
+==============================
+
+PadCast itself is licensed under the MIT License (see LICENSE.txt).
+
+The "uxplay" folder contains separate programs and libraries that PadCast starts
+as an external process. They keep their own licenses:
+
+UxPlay (uxplay\bin\uxplay.exe)
+  License: GNU General Public License v3.0 (uxplay\licenses\UxPlay-LICENSE.txt)
+  Source:  https://github.com/FDH2/UxPlay
+  Built from commit {UXPLAY_COMMIT}
+  with one small PadCast patch (unbuffered log output): uxplay\licenses\padcast.patch
+  Exact build script: ci/build-uxplay.sh in https://github.com/sabibytes/PadCast
+
+GStreamer, FFmpeg (via gst-libav), GLib, OpenSSL, libplist and other libraries (uxplay\bin, uxplay\lib)
+  Licenses: mostly LGPL-2.1+, some GPL (FFmpeg as packaged by MSYS2), Apache-2.0 (OpenSSL),
+  and other permissive licenses.
+  Binaries come unmodified from the MSYS2 project (UCRT64). The exact package versions are
+  listed in uxplay\licenses\msys2-packages.txt. Their complete source code is available from
+  https://github.com/msys2/MINGW-packages and https://repo.msys2.org/mingw/sources/
+
+If you need the source code for any of these components and can't get it from the links
+above, open an issue at https://github.com/sabibytes/PadCast/issues and it will be provided.
+
+AirPlay is a trademark of Apple Inc. PadCast is not affiliated with or endorsed by Apple.
