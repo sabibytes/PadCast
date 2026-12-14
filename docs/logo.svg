@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7AA5FF"/>
+      <stop offset="1" stop-color="#3D6BDB"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <!-- iPad -->
+  <rect x="22" y="28" width="50" height="70" rx="8" fill="none" stroke="#fff" stroke-width="6"/>
+  <circle cx="47" cy="89" r="2.5" fill="#fff"/>
+  <!-- cast waves -->
+  <path d="M84 53 a10 10 0 0 1 0 20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".95"/>
+  <path d="M92 43 a20 20 0 0 1 0 40" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".6"/>
+</svg>
