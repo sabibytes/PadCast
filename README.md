@@ -23,7 +23,9 @@
   </a>
 </p>
 
-<!-- SCREENSHOT -->
+<p align="center">
+  <img src="docs/screenshot.png" width="860" alt="PadCast window: status, start button, volume slider and settings on the left, connect guide on the right">
+</p>
 
 ---
 
