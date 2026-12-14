@@ -10,7 +10,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\PadCast.ico</ApplicationIcon>
     <AssemblyTitle>PadCast – AirPlay receiver for Windows</AssemblyTitle>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <!-- "What's new" notes and their images, shown once after an update (see whats-new/README.md). -->

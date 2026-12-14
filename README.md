@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" width="860" alt="PadCast window: status, start button, volume slider and settings on the left, connect guide on the right">
+  <img src="docs/screenshot.png" width="860" alt="PadCast window: receiver status, start button, volume and quality on the left, connect guide on the right">
 </p>
 
 ---
@@ -82,7 +82,7 @@ They also work after you click into the video. Scroll over the volume slider to 
 
 ## ⚙️ Settings
 
-The gear button at the top of PadCast opens Settings. Everything there is **off unless you turn it on**, except the two harmless ones:
+The sidebar only holds what you use while mirroring: start/stop, volume, quality and recording. The gear button opens Settings, sorted into pages: **General, Connection, Video, Audio, Recording & OBS, Keyboard shortcuts, Advanced** and **About**. Everything is **off unless you turn it on**, except the harmless ones:
 
 | Setting | Default |
 |---|---|
@@ -93,6 +93,8 @@ The gear button at the top of PadCast opens Settings. Everything there is **off 
 | Live stats above the video | Off |
 | Music mode (song + cover art) | On |
 | Rotate / flip | None |
+
+The log is hidden until you click **Log** at the bottom of the sidebar (`Ctrl+L`).
 
 ## 🎛️ Quality presets
 
