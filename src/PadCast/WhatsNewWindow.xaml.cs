@@ -13,7 +13,11 @@ public partial class WhatsNewWindow : Window
         InitializeComponent();
         SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
         SubTitle.Text = $"PadCast {version}";
-        Viewer.Document = WhatsNew.Render(markdown, key => (Brush)FindResource(key));
+        // The header already names the version, so drop the note's own "# PadCast x.y.z" title.
+        var lines = markdown.Replace("\r\n", "\n").Split('\n').ToList();
+        var first = lines.FindIndex(l => l.Trim().Length > 0);
+        if (first >= 0 && lines[first].StartsWith("# ", StringComparison.Ordinal)) lines.RemoveAt(first);
+        Viewer.Document = WhatsNew.Render(string.Join("\n", lines), key => (Brush)FindResource(key));
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
