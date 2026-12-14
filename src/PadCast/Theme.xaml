@@ -591,10 +591,16 @@
     <Setter Property="Margin" Value="0,0,8,0"/>
   </Style>
 
+  <!-- Compact ghost button for the sidebar footer -->
+  <Style x:Key="FooterButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+    <Setter Property="Padding" Value="4,7"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  </Style>
+
   <!-- Shortcut "keycap" button in Settings -->
   <Style x:Key="KeyButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
-    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="MinWidth" Value="150"/>
     <Setter Property="Padding" Value="10,5"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>

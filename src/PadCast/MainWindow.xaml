@@ -37,24 +37,24 @@
 
         <!-- Footer -->
         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
-                Padding="10,6">
+                Padding="6,6">
           <UniformGrid Columns="3">
-            <Button x:Name="CleanViewButton" Style="{StaticResource GhostButton}" Click="CleanView_Click">
+            <Button x:Name="CleanViewButton" Style="{StaticResource FooterButton}" Click="CleanView_Click">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE740;" FontSize="13" Margin="0,0,7,0"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE740;" FontSize="13" Margin="0,0,6,0"/>
                 <TextBlock Text="Clean view"/>
               </StackPanel>
             </Button>
-            <Button x:Name="LogToggleButton" Style="{StaticResource GhostButton}" Click="ToggleLog_Click">
+            <Button x:Name="LogToggleButton" Style="{StaticResource FooterButton}" Click="ToggleLog_Click">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="13" Margin="0,0,7,0"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="13" Margin="0,0,6,0"/>
                 <TextBlock x:Name="LogToggleLabel" Text="Log"/>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource GhostButton}" Click="OpenRecordings_Click"
+            <Button Style="{StaticResource FooterButton}" Click="OpenRecordings_Click"
                     ToolTip="Open the folder with your recordings">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="13" Margin="0,0,7,0"/>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="13" Margin="0,0,6,0"/>
                 <TextBlock Text="Recordings"/>
               </StackPanel>
             </Button>
@@ -80,6 +80,7 @@
                   </StackPanel>
                 </DockPanel>
                 <Button x:Name="StartStopButton" Style="{StaticResource AccentButton}" Height="44"
+                        HorizontalContentAlignment="Stretch"
                         Background="{StaticResource Signature}" Click="StartStop_Click">
                   <Grid>
                     <Grid.ColumnDefinitions>
@@ -275,7 +276,7 @@
               <DockPanel Margin="0,0,0,14">
                 <Border Style="{StaticResource StepNumber}"><TextBlock Text="1" Style="{StaticResource StepDigit}"/></Border>
                 <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13.5">
-                  Swipe down from the <Run FontWeight="SemiBold" Text="top-right corner"/> of your iPad
+                  Swipe down from the <Run FontWeight="SemiBold" Text="top-right corner"/> 
                 </TextBlock>
               </DockPanel>
               <DockPanel Margin="0,0,0,14">

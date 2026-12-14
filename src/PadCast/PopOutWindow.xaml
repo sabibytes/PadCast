@@ -35,7 +35,7 @@
               </StackPanel>
             </Button>
           </StackPanel>
-          <Image Source="Assets/logo-96.png" Width="16" Height="16" Margin="2,0,9,0" VerticalAlignment="Center"
+          <Image Source="Assets/logo-32.png" Width="16" Height="16" Margin="2,0,9,0" VerticalAlignment="Center"
                  RenderOptions.BitmapScalingMode="HighQuality"/>
           <TextBlock x:Name="HeaderText" Text="PadCast" VerticalAlignment="Center" FontWeight="SemiBold"
                      TextTrimming="CharacterEllipsis"/>
@@ -44,7 +44,7 @@
 
       <Grid>
         <StackPanel x:Name="Waiting" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16">
-          <Image Source="Assets/logo-96.png" Width="40" Height="40" HorizontalAlignment="Center" Opacity="0.5"
+          <Image Source="Assets/logo-96.png" Width="40" Height="40" HorizontalAlignment="Center"
                  RenderOptions.BitmapScalingMode="HighQuality"/>
           <TextBlock x:Name="WaitingText" Text="Waiting for video…" Foreground="{StaticResource Muted}"
                      Margin="0,10,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>

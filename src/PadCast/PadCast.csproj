@@ -19,7 +19,7 @@
                       LogicalName="whats-new/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Assets\PadCast.ico;Assets\logo-96.png" />
+    <Resource Include="Assets\PadCast.ico;Assets\logo-96.png;Assets\logo-32.png" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PadCast.Core\PadCast.Core.csproj" />

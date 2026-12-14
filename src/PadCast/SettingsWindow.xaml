@@ -22,7 +22,7 @@
     <Style TargetType="StackPanel" x:Key="Page">
       <Setter Property="Visibility" Value="Collapsed"/>
       <Setter Property="MaxWidth" Value="640"/>
-      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
     </Style>
   </Window.Resources>
 
@@ -36,7 +36,7 @@
     <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
       <DockPanel Margin="12,20,12,12">
         <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="18"
-                   FontWeight="SemiBold" Margin="12,0,0,16"/>
+                   FontWeight="SemiBold" Margin="15,0,0,16"/>
         <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0"
                  ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="Nav_Changed"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">

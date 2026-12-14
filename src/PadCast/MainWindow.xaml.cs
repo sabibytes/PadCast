@@ -348,6 +348,8 @@ public partial class MainWindow : Window
         Video.Visibility = inMain ? Visibility.Visible : Visibility.Collapsed;
         PoppedOutPanel.Visibility = !inMain && poppedOut ? Visibility.Visible : Visibility.Collapsed;
         MusicPanel.Visibility = music ? Visibility.Visible : Visibility.Collapsed;
+        // The small card is for when the stage shows something else (video, or the video popped out).
+        NowPlayingCard.Visibility = !_nowPlaying.IsEmpty && !music ? Visibility.Visible : Visibility.Collapsed;
         Placeholder.Visibility = !inMain && !poppedOut && !music ? Visibility.Visible : Visibility.Collapsed;
         _popOut?.SetVideoVisible(_popOut.Video.HasLiveChild);
     }
@@ -633,7 +635,6 @@ public partial class MainWindow : Window
     private void UpdateNowPlayingUi()
     {
         var np = _nowPlaying;
-        NowPlayingCard.Visibility = np.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
         NowPlayingTitle.Text = MusicTitle.Text = np.Title ?? "Unknown title";
         var by = string.Join(", ", new[] { np.Artist, np.Album }.Where(x => !string.IsNullOrEmpty(x)));
         NowPlayingArtist.Text = MusicArtist.Text = by;
@@ -897,6 +898,7 @@ public partial class MainWindow : Window
         var color = state switch
         {
             ReceiverState.Waiting => Color.FromRgb(0x63, 0x66, 0xFF),
+            ReceiverState.Connected when music => Color.FromRgb(0x3D, 0xDC, 0x97),
             ReceiverState.Starting or ReceiverState.Connected => Color.FromRgb(0xF5, 0xB8, 0x3D),
             ReceiverState.Mirroring => Color.FromRgb(0x3D, 0xDC, 0x97),
             _ => Color.FromRgb(0x66, 0x6E, 0x82),
@@ -947,7 +949,7 @@ public partial class MainWindow : Window
         {
             ReceiverState.Stopped => ("Your iPad, on this screen", "Start the receiver, then on your iPad:"),
             ReceiverState.Starting => ("Starting…", ""),
-            ReceiverState.Waiting => ("Ready for your iPad", "On your iPad:"),
+            ReceiverState.Waiting => ("Connect from your iPad", ""),
             ReceiverState.Connected => ($"{_status.ClientName} is connecting…", ""),
             ReceiverState.Mirroring when s.ObsRtpOutput => ("Sending video to OBS",
                 $"UDP port {s.ObsRtpPort}. Audio plays here." + (s.RecordToMp4 ? " Recording to MP4." : "")),
@@ -957,6 +959,7 @@ public partial class MainWindow : Window
             _ => ("", ""),
         };
 
+        PlaceholderText.Visibility = PlaceholderText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Title = state == ReceiverState.Mirroring
             ? $"PadCast – {_status.ClientName}" + (s.RecordToMp4 ? " (recording)" : "")
             : "PadCast";
