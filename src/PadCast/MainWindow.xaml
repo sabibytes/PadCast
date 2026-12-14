@@ -24,7 +24,9 @@
           <DockPanel Margin="0,0,0,16">
             <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource Accent}" Margin="0,0,12,0">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE70A;" FontSize="19" Foreground="White"
-                         HorizontalAlignment="Center"/>
+                         HorizontalAlignment="Center">
+                <TextBlock.LayoutTransform><RotateTransform Angle="90"/></TextBlock.LayoutTransform>
+              </TextBlock>
             </Border>
             <Border DockPanel.Dock="Right" Background="{StaticResource Field}" CornerRadius="6" Padding="7,2"
                     VerticalAlignment="Center">
@@ -308,7 +310,9 @@
             <Border Width="96" Height="96" CornerRadius="48" Background="{StaticResource AccentSoft}"
                     HorizontalAlignment="Center">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE70A;" FontSize="42"
-                         Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
+                         Foreground="{StaticResource Accent}" HorizontalAlignment="Center">
+                <TextBlock.LayoutTransform><RotateTransform Angle="90"/></TextBlock.LayoutTransform>
+              </TextBlock>
             </Border>
             <TextBlock x:Name="PlaceholderTitle" Text="Ready when you are" FontSize="26" FontWeight="SemiBold"
                        HorizontalAlignment="Center" Margin="0,22,0,0"/>

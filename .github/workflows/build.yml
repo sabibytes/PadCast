@@ -100,6 +100,27 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           -o "$env:RUNNER_TEMP/out/PadCast"
 
+      - name: Assemble zip
+        id: zip
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/out/PadCast"
+          Copy-Item -Recurse "$env:RUNNER_TEMP/uxplay-bundle" "$dir/uxplay"
+          Copy-Item LICENSE "$dir/LICENSE.txt"
+          Copy-Item ci/README.txt "$dir/README.txt"
+          $commit = (Get-Content "$env:RUNNER_TEMP/uxplay-bundle/licenses/uxplay-commit.txt").Trim()
+          (Get-Content ci/THIRD-PARTY-NOTICES.txt -Raw).Replace('{UXPLAY_COMMIT}', $commit) |
+            Set-Content "$dir/THIRD-PARTY-NOTICES.txt" -NoNewline
+          $name = "PadCast-${{ steps.version.outputs.version }}-win-x64.zip"
+          Compress-Archive -Path $dir -DestinationPath "$env:RUNNER_TEMP/$name" -CompressionLevel Optimal
+          "path=$env:RUNNER_TEMP/$name" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "artifact=$($name -replace '\.zip$', '')" >> $env:GITHUB_OUTPUT
+          "folder=$env:RUNNER_TEMP/out" >> $env:GITHUB_OUTPUT
+          Write-Host ("{0}: {1:N1} MB" -f $name, ((Get-Item "$env:RUNNER_TEMP/$name").Length / 1MB))
+
+      # GitHub zips artifacts itself, so upload the folder (not our zip) to avoid a zip inside a zip.
+      # The download then contains PadCast\PadCast.exe directly, like the release zip.
       - name: UI screenshot
         continue-on-error: true
         shell: pwsh
@@ -122,27 +143,6 @@ jobs:
           path: ${{ runner.temp }}/ui-screenshot.png
           if-no-files-found: ignore
 
-      - name: Assemble zip
-        id: zip
-        shell: pwsh
-        run: |
-          $dir = "$env:RUNNER_TEMP/out/PadCast"
-          Copy-Item -Recurse "$env:RUNNER_TEMP/uxplay-bundle" "$dir/uxplay"
-          Copy-Item LICENSE "$dir/LICENSE.txt"
-          Copy-Item ci/README.txt "$dir/README.txt"
-          $commit = (Get-Content "$env:RUNNER_TEMP/uxplay-bundle/licenses/uxplay-commit.txt").Trim()
-          (Get-Content ci/THIRD-PARTY-NOTICES.txt -Raw).Replace('{UXPLAY_COMMIT}', $commit) |
-            Set-Content "$dir/THIRD-PARTY-NOTICES.txt" -NoNewline
-          $name = "PadCast-${{ steps.version.outputs.version }}-win-x64.zip"
-          Compress-Archive -Path $dir -DestinationPath "$env:RUNNER_TEMP/$name" -CompressionLevel Optimal
-          "path=$env:RUNNER_TEMP/$name" >> $env:GITHUB_OUTPUT
-          "name=$name" >> $env:GITHUB_OUTPUT
-          "artifact=$($name -replace '\.zip$', '')" >> $env:GITHUB_OUTPUT
-          "folder=$env:RUNNER_TEMP/out" >> $env:GITHUB_OUTPUT
-          Write-Host ("{0}: {1:N1} MB" -f $name, ((Get-Item "$env:RUNNER_TEMP/$name").Length / 1MB))
-
-      # GitHub zips artifacts itself, so upload the folder (not our zip) to avoid a zip inside a zip.
-      # The download then contains PadCast\PadCast.exe directly, like the release zip.
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.zip.outputs.artifact }}
