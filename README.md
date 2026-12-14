@@ -43,12 +43,15 @@
 
 ## 🚀 Get started
 
-1. **[Download the latest release](https://github.com/sabibytes/PadCast/releases/latest)** (`PadCast-<version>-win-x64.zip`) and unzip it anywhere.
-2. Start **`PadCast.exe`** and press **Start**. The first time, allow the Windows Firewall rule when asked.
-3. On your iPad: swipe down from the **top-right corner** → **Screen Mirroring** → **PadCast**.
+1. **[Download the latest release](https://github.com/sabibytes/PadCast/releases/latest)** (`PadCast-<version>-win-x64.zip`).
+2. **Unblock the zip before unzipping:** right-click it → **Properties** → tick **Unblock** → **OK**. Then unzip it anywhere.
+3. Start **`PadCast.exe`** and press **Start**. The first time, allow the Windows Firewall rule when asked.
+4. On your iPad: swipe down from the **top-right corner** → **Screen Mirroring** → **PadCast**.
 
-> [!NOTE]
-> Windows SmartScreen may warn you the first time, because PadCast is a free hobby project and isn't code-signed. Click **More info → Run anyway**.
+> [!TIP]
+> **Why unblock?** PadCast is a free hobby project and isn't code-signed, so Windows marks the download as "from the internet" and shows a blue *"Windows protected your PC"* popup when you start it. Unblocking the zip first removes that mark from everything inside, so the popup never appears.
+>
+> Already unzipped it? Either unblock `PadCast.exe` the same way, or click **More info → Run anyway** when the popup shows. You only need to do this once.
 
 > [!IMPORTANT]
 > The iPad and PC must be on the **same network**, and the PC's network must be set to **Private** in Windows settings, not Public.

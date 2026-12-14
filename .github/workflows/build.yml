@@ -159,4 +159,7 @@ jobs:
             **Download `${{ steps.zip.outputs.name }}`, unzip it, and run `PadCast\PadCast.exe`.**
             Nothing else to install. Windows 10/11, 64-bit.
 
+            💡 To skip the "Windows protected your PC" popup: before unzipping, right-click the zip →
+            **Properties** → tick **Unblock** → **OK**.
+
             Then on your iPad/iPhone: Control Center → Screen Mirroring → PadCast.

@@ -1,8 +1,10 @@
 PadCast – AirPlay receiver for Windows
 ======================================
 
-1. Start PadCast.exe. (If Windows SmartScreen warns you: "More info" -> "Run anyway".
-   PadCast is a free hobby project and isn't code-signed.)
+1. Start PadCast.exe.
+   If Windows shows "Windows protected your PC": click "More info" -> "Run anyway".
+   PadCast is a free hobby project and isn't code-signed. To avoid the popup next time,
+   right-click the downloaded zip -> Properties -> tick "Unblock" -> OK, before unzipping.
 2. Press Start (F5). The first time, PadCast asks to add a Windows Firewall rule: say yes.
 3. On your iPad or iPhone: swipe down from the top-right corner -> Screen Mirroring -> PadCast.
 
