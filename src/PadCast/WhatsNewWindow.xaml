@@ -10,12 +10,10 @@
     <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
             BorderThickness="0,0,0,1" Padding="22,18">
       <DockPanel>
-        <Border Width="44" Height="44" CornerRadius="12" Background="{StaticResource AccentSoft}" Margin="0,0,14,0">
-          <TextBlock Style="{StaticResource Icon}" Text="&#xE734;" FontSize="20" Foreground="{StaticResource Accent}"
-                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        </Border>
+        <Image Source="Assets/logo-96.png" Width="44" Height="44" Margin="0,0,14,0"
+               RenderOptions.BitmapScalingMode="HighQuality"/>
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="What's new" FontSize="20" FontWeight="Bold"/>
+          <TextBlock Text="What's new" Style="{StaticResource PageTitle}" FontSize="22" Margin="0"/>
           <TextBlock x:Name="SubTitle" Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
         </StackPanel>
       </DockPanel>

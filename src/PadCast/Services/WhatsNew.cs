@@ -146,7 +146,7 @@ public static class WhatsNew
             if (i.Link != null && Uri.TryCreate(i.Link, UriKind.Absolute, out var uri) &&
                 (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
             {
-                var link = new Hyperlink(run) { NavigateUri = uri, Foreground = brush("Accent"), ToolTip = uri.ToString() };
+                var link = new Hyperlink(run) { NavigateUri = uri, Foreground = brush("AccentText"), ToolTip = uri.ToString() };
                 link.RequestNavigate += (_, e) => OpenUrl(e.Uri.ToString());
                 run = link;
             }
