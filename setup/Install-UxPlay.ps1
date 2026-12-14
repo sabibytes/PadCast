@@ -29,7 +29,7 @@ function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
 $bash = Join-Path $Msys2Root 'usr\bin\bash.exe'
 
 # Runs a bash script inside MSYS2's UCRT64 environment.
-function Invoke-Msys2([string]$script, [string]$what) {
+function Invoke-Msys2([string]$script, [string]$what, [switch]$AllowFailure) {
     $tmpDir = Join-Path $Msys2Root 'tmp'
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
     $file = Join-Path $tmpDir 'padcast-setup.sh'
@@ -38,7 +38,10 @@ function Invoke-Msys2([string]$script, [string]$what) {
     $env:MSYSTEM = 'UCRT64'
     $env:CHERE_INVOKING = '1'
     & $bash -l /tmp/padcast-setup.sh
-    if ($LASTEXITCODE -ne 0) { throw "$what failed (exit code $LASTEXITCODE). See the output above." }
+    if ($LASTEXITCODE -ne 0) {
+        if ($AllowFailure) { Write-Host "($what ended with exit code $LASTEXITCODE - continuing)" -ForegroundColor DarkGray }
+        else { throw "$what failed (exit code $LASTEXITCODE). See the output above." }
+    }
 }
 
 # ---------------------------------------------------------------- 1. MSYS2
@@ -63,8 +66,10 @@ if (-not (Test-Path $bash)) {
 
 # ---------------------------------------------------------------- 2. Packages
 Step 'Updating MSYS2 (this can take a few minutes the first time)'
-# The first update can replace the core runtime and end the shell, so run it twice.
-Invoke-Msys2 'pacman -Syu --noconfirm || true' 'MSYS2 update (1/2)'
+# The first update can replace the core runtime (msys2-runtime, pacman). When it does, pacman
+# closes every MSYS2 process on purpose, including our shell, so a non-zero exit is expected here.
+# The second run then updates everything else and must succeed.
+Invoke-Msys2 'pacman -Syu --noconfirm' 'MSYS2 core update (1/2)' -AllowFailure
 Invoke-Msys2 'pacman -Syu --noconfirm' 'MSYS2 update (2/2)'
 
 Step 'Installing compiler, GStreamer and plugins'
