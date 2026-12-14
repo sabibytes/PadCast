@@ -115,12 +115,16 @@ jobs:
           Compress-Archive -Path $dir -DestinationPath "$env:RUNNER_TEMP/$name" -CompressionLevel Optimal
           "path=$env:RUNNER_TEMP/$name" >> $env:GITHUB_OUTPUT
           "name=$name" >> $env:GITHUB_OUTPUT
+          "artifact=$($name -replace '\.zip$', '')" >> $env:GITHUB_OUTPUT
+          "folder=$env:RUNNER_TEMP/out" >> $env:GITHUB_OUTPUT
           Write-Host ("{0}: {1:N1} MB" -f $name, ((Get-Item "$env:RUNNER_TEMP/$name").Length / 1MB))
 
+      # GitHub zips artifacts itself, so upload the folder (not our zip) to avoid a zip inside a zip.
+      # The download then contains PadCast\PadCast.exe directly, like the release zip.
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.zip.outputs.name }}
-          path: ${{ steps.zip.outputs.path }}
+          name: ${{ steps.zip.outputs.artifact }}
+          path: ${{ steps.zip.outputs.folder }}
           if-no-files-found: error
 
       - name: Publish GitHub Release
