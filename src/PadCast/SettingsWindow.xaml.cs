@@ -2,54 +2,136 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using Microsoft.Win32;
 using PadCast.Core;
 using PadCast.Interop;
 using PadCast.Services;
 
 namespace PadCast;
 
-/// <summary>App settings. Works on a copy; nothing changes unless the user presses Save.</summary>
+/// <summary>All configuration. Works on a copy; nothing changes unless the user presses Save.</summary>
 public partial class SettingsWindow : Window
 {
     public ReceiverSettings Result { get; }
 
     private readonly Dictionary<HotkeyAction, string> _bindings = new();
     private readonly Dictionary<HotkeyAction, Button> _keyButtons = new();
-    private readonly Version _version;
     private HotkeyAction? _capturing;
-
-    /// <summary>Called with true while a shortcut is being recorded, so the app's shortcuts pause.</summary>
-    public Action<bool>? SuspendHotkeys { get; set; }
 
     /// <summary>Runs an update check from the "Check now" button; returns a message to show.</summary>
     public Func<Task<string>>? CheckForUpdatesNow { get; set; }
-
     public Action? ShowWhatsNew { get; set; }
+    public Action<string>? Log { get; set; }
 
-    public SettingsWindow(ReceiverSettings settings, Version version)
+    public SettingsWindow(ReceiverSettings settings, Version version, string page = "General")
     {
         InitializeComponent();
         Result = settings.Clone();
-        _version = version;
         SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
-        Closed += (_, _) => SuspendHotkeys?.Invoke(false);
 
         var s = Result;
         AutostartCheck.IsChecked = s.StartWithWindows;
         StartReceiverCheck.IsChecked = s.StartReceiverOnLaunch;
         UpdatesCheck.IsChecked = s.CheckForUpdates;
+        VersionLine.Text = $"You have PadCast {version.ToString(3)}";
+        AboutVersion.Text = $"Version {version.ToString(3)}";
+
+        DeviceNameBox.Text = s.DeviceName;
+        HideHostCheck.IsChecked = s.HideHostName;
+        PinBox.Text = s.Pin;
+        FixedPortsCheck.IsChecked = s.FixedPorts;
+        DeviceNameBox.TextChanged += (_, _) => UpdateHostHint();
+        UpdateHostHint();
+
+        QualityCombo.SelectedIndex = (int)s.Quality;
+        CustomWidthBox.Text = s.CustomWidth.ToString();
+        CustomHeightBox.Text = s.CustomHeight.ToString();
+        CustomFpsBox.Text = s.CustomFps.ToString();
+        CustomHevcCheck.IsChecked = s.CustomHevc;
         RotateCombo.SelectedIndex = (int)s.Rotation;
         FlipCombo.SelectedIndex = (int)s.Flip;
-        MusicCheck.IsChecked = s.MusicMode;
+        EmbedCheck.IsChecked = s.EmbedVideo;
         StatsCheck.IsChecked = s.ShowStreamStats;
-        ConnectSoundCheck.IsChecked = s.ConnectSound;
-        GlobalKeysCheck.IsChecked = s.GlobalHotkeys;
-        VersionRun.Text = "v" + version.ToString(3);
+        SinkCombo.SelectedIndex = (int)s.VideoSink;
 
+        AudioCheck.IsChecked = s.AudioEnabled;
+        LowLatencyCheck.IsChecked = s.LowLatency;
+        MusicCheck.IsChecked = s.MusicMode;
+        ConnectSoundCheck.IsChecked = s.ConnectSound;
+
+        RecordCheck.IsChecked = s.RecordToMp4;
+        RecordFolderBox.Text = s.RecordingFolder;
+        ObsCheck.IsChecked = s.ObsRtpOutput;
+        ObsPortBox.Text = s.ObsRtpPort.ToString();
+
+        GlobalKeysCheck.IsChecked = s.GlobalHotkeys;
         foreach (var action in Enum.GetValues<HotkeyAction>())
             _bindings[action] = HotkeyDefaults.Resolve(s.KeyBindings, action)?.ToString() ?? "";
         BuildKeyRows();
+
+        UxPlayPathBox.Text = s.UxPlayPath;
+        ExtraArgsBox.Text = s.ExtraArguments;
+        UpdateUxPlayFound();
+
+        UpdateQualityUi();
+        NavList.SelectedItem = NavList.Items.Cast<ListBoxItem>().FirstOrDefault(i => (string)i.Tag == page)
+                               ?? NavList.Items[0];
     }
+
+    // ================= Navigation =================
+
+    private void Nav_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (NavList.SelectedItem is not ListBoxItem item) return;
+        foreach (var page in new FrameworkElement[]
+                 { PageGeneral, PageConnection, PageVideo, PageAudio, PageRecording, PageShortcuts, PageAdvanced, PageAbout })
+            page.Visibility = page.Name == "Page" + item.Tag ? Visibility.Visible : Visibility.Collapsed;
+        PageScroll.ScrollToTop();
+        if (_capturing != null) EndCapture();
+    }
+
+    // ================= Small helpers =================
+
+    public static string QualityDescription(QualityPreset preset) => preset switch
+    {
+        QualityPreset.Standard => "1080p, H.264, 60 fps. Works on any Wi-Fi.",
+        QualityPreset.High => "1440p, HEVC, 60 fps. Best on 5 GHz Wi-Fi or Ethernet.",
+        QualityPreset.Native => "The iPad's full 2732 × 2048, HEVC. Use Ethernet for a steady picture.",
+        _ => "Your own size and frame rate.",
+    };
+
+    private void Quality_Changed(object sender, SelectionChangedEventArgs e) => UpdateQualityUi();
+
+    private void UpdateQualityUi()
+    {
+        if (CustomPanel == null) return;
+        var preset = (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex);
+        CustomPanel.Visibility = preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
+        QualityHint.Text = QualityDescription(preset);
+    }
+
+    private void UpdateHostHint()
+    {
+        var name = DeviceNameBox.Text.Trim().Length > 0 ? DeviceNameBox.Text.Trim() : "PadCast";
+        HideHostHint.Text = $"Shows “{name}” instead of “{name}@{Environment.MachineName}”.";
+    }
+
+    private string? FindUxPlay() => UxPlayLocator.Find(UxPlayPathBox.Text.Trim(), AppContext.BaseDirectory);
+
+    private void UxPlayPath_Changed(object sender, TextChangedEventArgs e) => UpdateUxPlayFound();
+
+    private void UpdateUxPlayFound()
+    {
+        if (UxPlayFoundText == null) return;
+        var found = FindUxPlay();
+        UxPlayFoundText.Text = found == null
+            ? "Not found. Download the full release, or choose uxplay.exe."
+            : UxPlayEnvironment.IsBundled(found, AppContext.BaseDirectory)
+                ? "Leave empty to use the UxPlay that comes with PadCast."
+                : "Using " + found;
+    }
+
+    private static int ParseInt(string text, int fallback) => int.TryParse(text.Trim(), out var v) ? v : fallback;
 
     // ================= Shortcuts =================
 
@@ -62,15 +144,20 @@ public partial class SettingsWindow : Window
             var label = new TextBlock
             {
                 Text = HotkeyDefaults.Describe(action), VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 3, 10, 3),
+                Margin = new Thickness(0, 4, 12, 4), FontSize = 13,
             };
-            var button = new Button { Style = (Style)FindResource("KeyButton"), Margin = new Thickness(0, 3, 4, 3), Tag = action };
+            var button = new Button
+            {
+                Style = (Style)FindResource("KeyButton"), Margin = new Thickness(0, 4, 4, 4),
+                ToolTip = "Click, then press the new keys",
+            };
+            AutomationPropertiesHelper(button, HotkeyDefaults.Describe(action));
             button.Click += (_, _) => StartCapture(action);
             button.LostKeyboardFocus += (_, _) => { if (_capturing == action) EndCapture(); };
             var reset = new Button
             {
-                Style = (Style)FindResource("GhostButton"), Tag = action, Padding = new Thickness(7, 5, 7, 5),
-                ToolTip = "Default: " + Hotkey.Parse(HotkeyDefaults.Bindings[action])!.Value.ToDisplayString(),
+                Style = (Style)FindResource("GhostButton"), Padding = new Thickness(8, 6, 8, 6),
+                ToolTip = "Back to " + Hotkey.Parse(HotkeyDefaults.Bindings[action])!.Value.ToDisplayString(),
                 Content = new TextBlock { Style = (Style)FindResource("Icon"), Text = "", FontSize = 12 },
             };
             reset.Click += (_, _) => SetBinding(action, HotkeyDefaults.Bindings[action]);
@@ -88,6 +175,9 @@ public partial class SettingsWindow : Window
         RefreshKeyButtons();
     }
 
+    private static void AutomationPropertiesHelper(DependencyObject element, string name) =>
+        System.Windows.Automation.AutomationProperties.SetName(element, name);
+
     private void RefreshKeyButtons()
     {
         foreach (var (action, button) in _keyButtons)
@@ -95,7 +185,7 @@ public partial class SettingsWindow : Window
             if (_capturing == action) continue;
             var hk = Hotkey.Parse(_bindings[action]);
             button.Content = hk?.ToDisplayString() ?? "Not set";
-            button.Opacity = hk == null ? 0.6 : 1;
+            button.Foreground = (System.Windows.Media.Brush)FindResource(hk == null ? "Faint" : "Text");
             button.ClearValue(BorderBrushProperty);
         }
     }
@@ -104,10 +194,9 @@ public partial class SettingsWindow : Window
     {
         if (_capturing != null) EndCapture();
         _capturing = action;
-        SuspendHotkeys?.Invoke(true);
         var button = _keyButtons[action];
         button.Content = "Press keys…";
-        button.Opacity = 1;
+        button.Foreground = (System.Windows.Media.Brush)FindResource("AccentText");
         button.BorderBrush = (System.Windows.Media.Brush)FindResource("Accent");
         button.Focus();
     }
@@ -115,7 +204,6 @@ public partial class SettingsWindow : Window
     private void EndCapture()
     {
         _capturing = null;
-        SuspendHotkeys?.Invoke(false);
         RefreshKeyButtons();
     }
 
@@ -143,7 +231,6 @@ public partial class SettingsWindow : Window
         }
         if (HotkeyManager.FromKeyEvent(e) is not { } hk)
         {
-            // Only modifiers so far: show what's held.
             _keyButtons[action].Content = new Hotkey(mods, "…").ToDisplayString();
             return;
         }
@@ -161,16 +248,20 @@ public partial class SettingsWindow : Window
         var note = "";
         if (value.Length > 0)
         {
+            var display = Hotkey.Parse(value)!.Value.ToDisplayString();
             foreach (var other in _bindings.Keys.ToList())
             {
                 if (other != action && Hotkey.Parse(_bindings[other]) is { } h && h.ToString() == value)
                 {
                     _bindings[other] = "";
-                    note = $"{Hotkey.Parse(value)!.Value.ToDisplayString()} was used by \"{HotkeyDefaults.Describe(other)}\" – that one is now not set.";
+                    note = $"{display} was used for “{HotkeyDefaults.Describe(other)}”, which now has no shortcut.";
                 }
             }
             if (value == "F12")
                 note = "Windows reserves F12, so it only works while PadCast is the active window.";
+            else if (Hotkey.Parse(value) is { Modifiers: HotkeyModifiers.None or HotkeyModifiers.Shift } plain &&
+                     plain.Key.Length == 1 && note.Length == 0)
+                note = $"{display} on its own also fires while you type in PadCast. Adding Ctrl or Alt is safer.";
         }
         _bindings[action] = value;
         ShowNote(note);
@@ -201,6 +292,43 @@ public partial class SettingsWindow : Window
         CheckNowButton.IsEnabled = true;
     }
 
+    private void Firewall_Click(object sender, RoutedEventArgs e)
+    {
+        var exe = FindUxPlay();
+        if (exe == null)
+        {
+            MessageBox.Show(this, "PadCast can't find uxplay.exe. Check Advanced settings.", "PadCast");
+            return;
+        }
+        var ok = FirewallHelper.AddRule(exe);
+        Log?.Invoke(ok ? $"Firewall rule \"{FirewallHelper.RuleName}\" added for private networks."
+                       : "! The firewall rule wasn't added (cancelled or failed).");
+        FooterHint.Text = ok ? "Firewall rule added. Your network must be set to Private." : "The firewall rule wasn't added.";
+    }
+
+    private void BrowseRecording_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "Folder for recordings" };
+        if (System.IO.Directory.Exists(RecordFolderBox.Text)) dlg.InitialDirectory = RecordFolderBox.Text;
+        if (dlg.ShowDialog(this) == true) RecordFolderBox.Text = dlg.FolderName;
+    }
+
+    private void BrowseUxPlay_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Title = "Find uxplay.exe", Filter = "uxplay.exe|uxplay.exe|Programs|*.exe" };
+        if (dlg.ShowDialog(this) == true) UxPlayPathBox.Text = dlg.FileName;
+    }
+
+    private void CopyObs_Click(object sender, RoutedEventArgs e)
+    {
+        var copy = Result.Clone();
+        copy.ObsRtpPort = ParseInt(ObsPortBox.Text, copy.ObsRtpPort);
+        copy.Quality = (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex);
+        copy.CustomHevc = CustomHevcCheck.IsChecked == true;
+        Clipboard.SetText(UxPlayArguments.ObsPipeline(copy));
+        ObsCopied.Text = "Copied. Paste it into a GStreamer Source in OBS.";
+    }
+
     private void WhatsNew_Click(object sender, RoutedEventArgs e) => ShowWhatsNew?.Invoke();
 
     private void GitHub_Click(object sender, RoutedEventArgs e) => WhatsNew.OpenUrl("https://github.com/" + AppUpdate.Repo);
@@ -213,18 +341,49 @@ public partial class SettingsWindow : Window
         s.StartWithWindows = AutostartCheck.IsChecked == true;
         s.StartReceiverOnLaunch = StartReceiverCheck.IsChecked == true;
         s.CheckForUpdates = UpdatesCheck.IsChecked == true;
+
+        s.DeviceName = DeviceNameBox.Text.Trim();
+        s.HideHostName = HideHostCheck.IsChecked == true;
+        s.Pin = PinBox.Text.Trim();
+        s.FixedPorts = FixedPortsCheck.IsChecked == true;
+
+        s.Quality = (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex);
+        s.CustomWidth = ParseInt(CustomWidthBox.Text, s.CustomWidth);
+        s.CustomHeight = ParseInt(CustomHeightBox.Text, s.CustomHeight);
+        s.CustomFps = ParseInt(CustomFpsBox.Text, s.CustomFps);
+        s.CustomHevc = CustomHevcCheck.IsChecked == true;
         s.Rotation = (VideoRotation)Math.Max(0, RotateCombo.SelectedIndex);
         s.Flip = (VideoFlip)Math.Max(0, FlipCombo.SelectedIndex);
-        s.MusicMode = MusicCheck.IsChecked == true;
+        s.EmbedVideo = EmbedCheck.IsChecked == true;
         s.ShowStreamStats = StatsCheck.IsChecked == true;
-        s.ConnectSound = ConnectSoundCheck.IsChecked == true;
-        s.GlobalHotkeys = GlobalKeysCheck.IsChecked == true;
+        s.VideoSink = (VideoSink)Math.Max(0, SinkCombo.SelectedIndex);
 
+        s.AudioEnabled = AudioCheck.IsChecked == true;
+        s.LowLatency = LowLatencyCheck.IsChecked == true;
+        s.MusicMode = MusicCheck.IsChecked == true;
+        s.ConnectSound = ConnectSoundCheck.IsChecked == true;
+
+        s.RecordToMp4 = RecordCheck.IsChecked == true;
+        s.RecordingFolder = RecordFolderBox.Text.Trim();
+        s.ObsRtpOutput = ObsCheck.IsChecked == true;
+        s.ObsRtpPort = ParseInt(ObsPortBox.Text, s.ObsRtpPort);
+
+        s.GlobalHotkeys = GlobalKeysCheck.IsChecked == true;
         // Store only what differs from the defaults, so future default changes still reach users.
         s.KeyBindings = _bindings
             .Where(kv => kv.Value != HotkeyDefaults.Bindings[kv.Key])
             .ToDictionary(kv => kv.Key.ToString(), kv => kv.Value);
 
+        s.UxPlayPath = UxPlayPathBox.Text.Trim();
+        s.ExtraArguments = ExtraArgsBox.Text.Trim();
+
+        var errors = UxPlayArguments.Validate(s);
+        if (errors.Count > 0)
+        {
+            MessageBox.Show(this, string.Join("\n", errors), "Check these settings",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         DialogResult = true;
     }
 }

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2FD3FF"/><stop offset="0.55" stop-color="#5B5BFF"/><stop offset="1" stop-color="#C04DFF"/>
+    </linearGradient>
+  <mask id="gap"><rect width="32" height="32" fill="#fff"/><rect x="0" y="11" width="15" height="21" rx="3" fill="#000"/></mask>
+  </defs>
+  <g mask="url(#gap)">
+  <rect x="7" y="4" width="24" height="18" rx="2" fill="#5D6680" shape-rendering="auto"/>
+  <rect x="8" y="5" width="22" height="16" rx="1" fill="url(#wall)"/>
+  <rect x="17" y="22" width="5" height="2" fill="#5D6680"/>
+  <rect x="14" y="24" width="11" height="2" rx="1" fill="#5D6680" shape-rendering="auto"/>
+  </g>
+  <rect x="1" y="12" width="13" height="19" rx="2.5" fill="#5D6680" shape-rendering="auto"/>
+  <rect x="2" y="13" width="11" height="17" rx="1.5" fill="url(#wall)" shape-rendering="auto"/>
+</svg>

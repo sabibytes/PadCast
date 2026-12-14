@@ -115,6 +115,9 @@ public sealed class ReceiverSettings
 
     public string ScreenshotFolder { get; set; } = "";
 
+    /// <summary>Show the UxPlay log under the video. Hidden unless the user opens it.</summary>
+    public bool ShowLog { get; set; }
+
     /// <summary>Last version whose "What's new" the user has seen.</summary>
     public string LastSeenVersion { get; set; } = "";
 

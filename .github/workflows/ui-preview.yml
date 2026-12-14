@@ -1,0 +1,45 @@
+# Quick UI check: builds only the app (no UxPlay) and screenshots every window and state.
+# Runs on design branches and on demand; the pictures are printed into the log and uploaded.
+name: UI preview
+
+on:
+  push:
+    branches: ['design/**']
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        run: dotnet build src/PadCast -c Release -o out
+      - name: Screenshots
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $pages = @(
+            @('main', 'main', ''), @('waiting', 'main', 'waiting'), @('mirroring', 'main', 'mirroring'),
+            @('music', 'main', 'music'), @('log', 'main', 'log'),
+            @('settings', 'settings', ''), @('settings-video', 'settings:video', ''),
+            @('settings-shortcuts', 'settings:shortcuts', ''), @('settings-about', 'settings:about', ''),
+            @('whatsnew', 'whatsnew', ''), @('popout', 'popout', 'mirroring')
+          )
+          foreach ($p in $pages) {
+            $png = "$PWD/shots/$($p[0]).png"
+            $argv = @('--screenshot', $png, '--show', $p[1])
+            if ($p[2]) { $argv += @('--demo', $p[2]) }
+            $proc = Start-Process out/PadCast.exe -ArgumentList $argv -PassThru
+            if (-not $proc.WaitForExit(60000)) { Stop-Process -Id $proc.Id -Force; Write-Host "TIMEOUT $($p[0])"; continue }
+            if (-not (Test-Path $png)) { Write-Host "MISSING $($p[0])"; continue }
+            Write-Host "----- BEGIN SCREENSHOT BASE64 $($p[0]) -----"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)) -split '(.{1,4000})' | Where-Object { $_ } | ForEach-Object { Write-Host $_ }
+            Write-Host "----- END SCREENSHOT BASE64 $($p[0]) -----"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-preview
+          path: shots

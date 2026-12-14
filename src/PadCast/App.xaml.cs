@@ -35,14 +35,18 @@ public partial class App : Application
             {
                 Activated -= OnFirstActivated;
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-                var page = Array.IndexOf(e.Args, "--show") is var j and >= 0 && j + 1 < e.Args.Length ? e.Args[j + 1] : "main";
+                var page = Arg(e.Args, "--show") ?? "main";
+                var demo = Arg(e.Args, "--demo");
+                var prepared = false;
                 Window? target = null;
                 timer.Tick += (_, _) =>
                 {
-                    // First tick: open the requested window. Next tick: take the picture.
-                    if (target == null && page != "main" && MainWindow is PadCast.MainWindow main)
+                    // First tick: fake a state and open the requested window. Next tick: take the picture.
+                    if (!prepared && MainWindow is PadCast.MainWindow main)
                     {
-                        target = main.OpenForScreenshot(page) ?? main;
+                        prepared = true;
+                        if (demo != null) main.ApplyDemo(demo);
+                        if (page != "main") target = main.OpenForScreenshot(page);
                         return;
                     }
                     timer.Stop();
@@ -53,6 +57,9 @@ public partial class App : Application
             }
         }
     }
+
+    private static string? Arg(string[] args, string name) =>
+        Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 
     private static void SaveScreenshot(Window window, string path)
     {

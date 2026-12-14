@@ -1,183 +1,476 @@
 <Window x:Class="PadCast.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PadCast settings" Width="560" Height="760" MinWidth="460" MinHeight="420"
+        Title="Settings" Width="860" Height="680" MinWidth="640" MinHeight="460"
+        Icon="Assets/PadCast.ico"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
         FontFamily="{StaticResource UiFont}" FontSize="12.5" ShowInTaskbar="False"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
         WindowStartupLocation="CenterOwner">
-  <DockPanel>
-    <!-- Footer -->
-    <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
-            BorderThickness="0,1,0,0" Padding="16,10">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-          <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" MinWidth="86"/>
-          <Button Content="Save" Style="{StaticResource AccentButton}" Click="Save_Click" MinWidth="96"
-                  Padding="14,8"/>
-        </StackPanel>
-        <TextBlock x:Name="FooterHint" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0"/>
+  <Window.Resources>
+    <!-- Right-hand control in a row -->
+    <Style x:Key="RowControl" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="DockPanel.Dock" Value="Right"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="16,0,0,0"/>
+    </Style>
+    <Style x:Key="Toggle" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+      <Setter Property="DockPanel.Dock" Value="Right"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="16,0,0,0"/>
+    </Style>
+    <Style TargetType="StackPanel" x:Key="Page">
+      <Setter Property="Visibility" Value="Collapsed"/>
+      <Setter Property="MaxWidth" Value="640"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- Navigation -->
+    <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="12,20,12,12">
+        <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="18"
+                   FontWeight="SemiBold" Margin="12,0,0,16"/>
+        <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0"
+                 ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="Nav_Changed"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBoxItem Tag="General">General</ListBoxItem>
+          <ListBoxItem Tag="Connection">Connection</ListBoxItem>
+          <ListBoxItem Tag="Video">Video</ListBoxItem>
+          <ListBoxItem Tag="Audio">Audio</ListBoxItem>
+          <ListBoxItem Tag="Recording">Recording &amp; OBS</ListBoxItem>
+          <ListBoxItem Tag="Shortcuts">Keyboard shortcuts</ListBoxItem>
+          <ListBoxItem Tag="Advanced">Advanced</ListBoxItem>
+          <ListBoxItem Tag="About">About</ListBoxItem>
+        </ListBox>
       </DockPanel>
     </Border>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14,12,6">
-      <StackPanel Margin="0,0,6,0">
-
-        <!-- General -->
-        <Border Style="{StaticResource CardBorder}">
-          <StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-              <TextBlock Style="{StaticResource CardIcon}" Text="&#xE7E8;"/>
-              <TextBlock Text="STARTUP" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-            </StackPanel>
-            <CheckBox x:Name="AutostartCheck" Content="Start PadCast when I sign in to Windows"/>
-            <TextBlock Text="Off by default. Opens minimized to the taskbar." Style="{StaticResource Hint}"/>
-            <CheckBox x:Name="StartReceiverCheck" Content="Start the receiver when PadCast opens" Margin="0,8,0,0"/>
+    <DockPanel Grid.Column="1">
+      <!-- Footer -->
+      <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,12">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" MinWidth="90"/>
+            <Button Content="Save" Style="{StaticResource AccentButton}" Background="{StaticResource Accent}"
+                    Click="Save_Click" MinWidth="100" Padding="16,8"/>
           </StackPanel>
-        </Border>
+          <TextBlock x:Name="FooterHint" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0"/>
+        </DockPanel>
+      </Border>
 
-        <!-- Updates -->
-        <Border Style="{StaticResource CardBorder}">
-          <StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-              <TextBlock Style="{StaticResource CardIcon}" Text="&#xE895;"/>
-              <TextBlock Text="UPDATES" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-            </StackPanel>
-            <CheckBox x:Name="UpdatesCheck" Content="Tell me when a new version is out"/>
-            <TextBlock Style="{StaticResource Hint}"
-                       Text="Checks GitHub about once a day. PadCast never updates itself – it asks you first."/>
-            <DockPanel Margin="0,8,0,0">
-              <Button x:Name="CheckNowButton" DockPanel.Dock="Left" Click="CheckNow_Click">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Margin="0,0,7,0"/>
-                  <TextBlock Text="Check now"/>
+      <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" Padding="32,24,24,24">
+        <Grid>
+
+          <!-- ======================= General -->
+          <StackPanel x:Name="PageGeneral" Style="{StaticResource Page}">
+            <TextBlock Text="General" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="Startup" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="AutostartCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Start with Windows"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Start with Windows" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Opens minimized to the taskbar when you sign in." Style="{StaticResource Hint}"/>
                 </StackPanel>
-              </Button>
-              <TextBlock x:Name="UpdateResult" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
-                         Foreground="{StaticResource Muted}"/>
-            </DockPanel>
-          </StackPanel>
-        </Border>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="StartReceiverCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Start the receiver right away"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Start the receiver right away" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Your iPad can connect as soon as PadCast is open." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
 
-        <!-- Video -->
-        <Border Style="{StaticResource CardBorder}">
-          <StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-              <TextBlock Style="{StaticResource CardIcon}" Text="&#xE7AD;"/>
-              <TextBlock Text="VIDEO &amp; MUSIC" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-            </StackPanel>
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/>
-              </Grid.ColumnDefinitions>
+            <TextBlock Text="Updates" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="UpdatesCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Tell me about new versions"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Tell me about new versions" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Checks GitHub once a day. PadCast never updates itself, it asks you first."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <Button x:Name="CheckNowButton" Style="{StaticResource RowControl}" Content="Check now"
+                        Click="CheckNow_Click"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="VersionLine" Style="{StaticResource RowTitle}"/>
+                  <TextBlock x:Name="UpdateResult" Style="{StaticResource Hint}" Text="Not checked yet"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ======================= Connection -->
+          <StackPanel x:Name="PageConnection" Style="{StaticResource Page}">
+            <TextBlock Text="Connection" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="How your iPad finds PadCast" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <TextBox x:Name="DeviceNameBox" Width="220"
+                         DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0"
+                         AutomationProperties.Name="Name on the iPad"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Name on the iPad" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Shown in Screen Mirroring." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="HideHostCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Hide the PC name"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Hide the PC name" Style="{StaticResource RowTitle}"/>
+                  <TextBlock x:Name="HideHostHint" Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <TextBox x:Name="PinBox" Width="90" MaxLength="4" DockPanel.Dock="Right" VerticalAlignment="Center"
+                         Margin="16,0,0,0" AutomationProperties.Name="PIN"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="PIN" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Optional. Four digits the iPad has to enter the first time it connects."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
+            <TextBlock Text="Network" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <Button Style="{StaticResource RowControl}" Click="Firewall_Click">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xEA18;" FontSize="13" Margin="0,0,8,0"/>
+                    <TextBlock Text="Allow"/>
+                  </StackPanel>
+                </Button>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Windows Firewall" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Do this if your iPad doesn't see PadCast. Windows asks for admin rights."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="FixedPortsCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Fixed ports"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Fixed ports" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Uses the same network ports every time, so one firewall rule covers everything."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ======================= Video -->
+          <StackPanel x:Name="PageVideo" Style="{StaticResource Page}">
+            <TextBlock Text="Video" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="Picture" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <ComboBox x:Name="QualityCombo" Width="220" DockPanel.Dock="Right" VerticalAlignment="Center"
+                          Margin="16,0,0,0" SelectionChanged="Quality_Changed" AutomationProperties.Name="Quality">
+                  <ComboBoxItem Content="Standard (1080p)"/>
+                  <ComboBoxItem Content="High (1440p)"/>
+                  <ComboBoxItem Content="Native (2732 × 2048)"/>
+                  <ComboBoxItem Content="Custom"/>
+                </ComboBox>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Quality" Style="{StaticResource RowTitle}"/>
+                  <TextBlock x:Name="QualityHint" Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border x:Name="CustomPanel" Style="{StaticResource Row}" Visibility="Collapsed">
               <StackPanel>
-                <TextBlock Text="Rotate" Style="{StaticResource Label}" Margin="0,2,0,4"/>
-                <ComboBox x:Name="RotateCombo">
+                <TextBlock Text="Custom quality" Style="{StaticResource RowTitle}"/>
+                <TextBlock Text="The iPad treats these as a request and may pick something lower."
+                           Style="{StaticResource Hint}" Margin="0,3,0,10"/>
+                <WrapPanel>
+                  <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="Width" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="CustomWidthBox" Width="96" AutomationProperties.Name="Width"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="Height" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="CustomHeightBox" Width="96" AutomationProperties.Name="Height"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,20,0">
+                    <TextBlock Text="Frames per second" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="CustomFpsBox" Width="96" AutomationProperties.Name="Frames per second"/>
+                  </StackPanel>
+                  <CheckBox x:Name="CustomHevcCheck" Content="HEVC (needed above 1080p)" VerticalAlignment="Bottom"
+                            Margin="0,0,0,6"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <ComboBox x:Name="RotateCombo" Width="220" DockPanel.Dock="Right" VerticalAlignment="Center"
+                          Margin="16,0,0,0" AutomationProperties.Name="Rotate">
                   <ComboBoxItem Content="No rotation"/>
                   <ComboBoxItem Content="90° left"/>
                   <ComboBoxItem Content="90° right"/>
                 </ComboBox>
-              </StackPanel>
-              <StackPanel Grid.Column="2">
-                <TextBlock Text="Flip" Style="{StaticResource Label}" Margin="0,2,0,4"/>
-                <ComboBox x:Name="FlipCombo">
+                <TextBlock Text="Rotate" Style="{StaticResource RowTitle}" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <ComboBox x:Name="FlipCombo" Width="220" DockPanel.Dock="Right" VerticalAlignment="Center"
+                          Margin="16,0,0,0" AutomationProperties.Name="Flip">
                   <ComboBoxItem Content="No flip"/>
-                  <ComboBoxItem Content="Mirror (left ↔ right)"/>
-                  <ComboBoxItem Content="Flip (top ↕ bottom)"/>
+                  <ComboBoxItem Content="Mirror left and right"/>
+                  <ComboBoxItem Content="Flip top and bottom"/>
                   <ComboBoxItem Content="Upside down (180°)"/>
                 </ComboBox>
+                <TextBlock Text="Flip" Style="{StaticResource RowTitle}" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+
+            <TextBlock Text="Display" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="EmbedCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Show the video inside PadCast"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Show the video inside PadCast" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Turn off to get a separate video window. Alt+Enter makes it fullscreen."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="StatsCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Live stats"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Live stats" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Codec, frame rate and session time above the video." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <ComboBox x:Name="SinkCombo" Width="220" DockPanel.Dock="Right" VerticalAlignment="Center"
+                          Margin="16,0,0,0" AutomationProperties.Name="Renderer">
+                  <ComboBoxItem Content="Direct3D 12"/>
+                  <ComboBoxItem Content="Direct3D 11"/>
+                  <ComboBoxItem Content="Automatic"/>
+                </ComboBox>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Renderer" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Try Direct3D 11 if the video stays black or crashes." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ======================= Audio -->
+          <StackPanel x:Name="PageAudio" Style="{StaticResource Page}">
+            <TextBlock Text="Audio" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="Sound" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="AudioCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Play iPad sound on this PC"/>
+                <TextBlock Text="Play iPad sound on this PC" Style="{StaticResource RowTitle}" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="LowLatencyCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Low latency"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Low latency" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Shows every frame right away. Turn off if sound drifts out of sync."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="MusicCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Music mode"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Music mode" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Shows the song, artist and cover art when your iPad plays music to PadCast."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
+            <TextBlock Text="Notifications" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="ConnectSoundCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Connect sound"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Connect sound" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Plays your Windows device sounds when an iPad connects or leaves."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ======================= Recording & OBS -->
+          <StackPanel x:Name="PageRecording" Style="{StaticResource Page}">
+            <TextBlock Text="Recording &amp; OBS" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="Recording" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="RecordCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Record to MP4"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Record to MP4" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Saves the iPad's own stream, without re-encoding." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <StackPanel>
+                <TextBlock Text="Save recordings to" Style="{StaticResource RowTitle}" Margin="0,0,0,8"/>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseRecording_Click"/>
+                  <TextBox x:Name="RecordFolderBox" AutomationProperties.Name="Recordings folder"/>
+                </DockPanel>
               </StackPanel>
-            </Grid>
-            <TextBlock Text="Rotate and flip apply the next time the receiver starts." Style="{StaticResource Hint}"/>
-            <CheckBox x:Name="MusicCheck" Content="Music mode: show song, artist and cover art" Margin="0,10,0,0"/>
-            <TextBlock Text="When the iPad plays music to PadCast (AirPlay audio)." Style="{StaticResource Hint}"/>
-            <CheckBox x:Name="StatsCheck" Content="Live stats above the video" Margin="0,8,0,0"/>
-            <TextBlock Text="Codec, frame rate the iPad reports, and session time." Style="{StaticResource Hint}"/>
-          </StackPanel>
-        </Border>
+            </Border>
 
-        <!-- Sounds -->
-        <Border Style="{StaticResource CardBorder}">
-          <StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-              <TextBlock Style="{StaticResource CardIcon}" Text="&#xE7F5;"/>
-              <TextBlock Text="SOUNDS" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-            </StackPanel>
-            <CheckBox x:Name="ConnectSoundCheck" Content="Play a sound when an iPad connects or disconnects"/>
-            <TextBlock Text="Uses your Windows &quot;device connected&quot; sounds." Style="{StaticResource Hint}"/>
+            <TextBlock Text="OBS" Style="{StaticResource SectionTitle}"/>
+            <TextBlock Style="{StaticResource Hint}" Margin="2,-4,0,10"
+                       Text="The easy way: add a Window Capture of PadCast in OBS and use Clean view."/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="ObsCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Send video to OBS"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Send video to OBS instead" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Needs the obs-gstreamer plugin. Sound still plays here." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                  <TextBox x:Name="ObsPortBox" Width="80" Margin="0,0,8,0" AutomationProperties.Name="UDP port"/>
+                  <Button Content="Copy pipeline" Click="CopyObs_Click"
+                          ToolTip="Copies the text to paste into OBS's GStreamer Source"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="UDP port" Style="{StaticResource RowTitle}"/>
+                  <TextBlock x:Name="ObsCopied" Style="{StaticResource Hint}" Text="Paste the pipeline into a GStreamer Source."/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
           </StackPanel>
-        </Border>
 
-        <!-- Shortcuts -->
-        <Border Style="{StaticResource CardBorder}">
-          <StackPanel>
-            <DockPanel Margin="0,0,0,6">
+          <!-- ======================= Shortcuts -->
+          <StackPanel x:Name="PageShortcuts" Style="{StaticResource Page}">
+            <DockPanel>
               <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Click="ResetKeys_Click"
-                      ToolTip="Put every shortcut back to the default">
+                      VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" FontSize="12" Margin="0,0,6,0"/>
                   <TextBlock Text="Reset all"/>
                 </StackPanel>
               </Button>
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource CardIcon}" Text="&#xE765;"/>
-                <TextBlock Text="KEYBOARD SHORTCUTS" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+              <TextBlock Text="Keyboard shortcuts" Style="{StaticResource PageTitle}"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Margin="2,2,0,16"
+                       Text="Click a shortcut and press the new keys. Combinations work too. Esc cancels, Backspace removes it."/>
+            <Border Background="{StaticResource Card}" CornerRadius="8" Padding="16,8">
+              <Grid x:Name="KeyGrid">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+              </Grid>
+            </Border>
+            <TextBlock x:Name="KeyNote" Foreground="{StaticResource Warn}" FontSize="12" Margin="2,8,0,0"
+                       TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock Text="Stream Deck and macro keys" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="GlobalKeysCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Work in the background"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Work in the background too" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Style="{StaticResource Hint}"
+                             Text="Shortcuts work while another app is in front. Pick keys other apps don't use; F13 to F24 are ideal. Esc stays local."/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ======================= Advanced -->
+          <StackPanel x:Name="PageAdvanced" Style="{StaticResource Page}">
+            <TextBlock Text="Advanced" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="UxPlay" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <StackPanel>
+                <TextBlock Text="uxplay.exe" Style="{StaticResource RowTitle}" Margin="0,0,0,8"/>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" Click="BrowseUxPlay_Click"/>
+                  <TextBox x:Name="UxPlayPathBox" TextChanged="UxPlayPath_Changed" AutomationProperties.Name="uxplay.exe path"/>
+                </DockPanel>
+                <TextBlock x:Name="UxPlayFoundText" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <StackPanel>
+                <TextBlock Text="Extra arguments" Style="{StaticResource RowTitle}"/>
+                <TextBlock Text="Added at the end of the UxPlay command line. For experts." Style="{StaticResource Hint}"
+                           Margin="0,3,0,8"/>
+                <TextBox x:Name="ExtraArgsBox" FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="Extra arguments"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- ======================= About -->
+          <StackPanel x:Name="PageAbout" Style="{StaticResource Page}">
+            <DockPanel Margin="0,0,0,20">
+              <Image Source="Assets/logo-96.png" Width="64" Height="64" Margin="0,0,18,0"
+                     RenderOptions.BitmapScalingMode="HighQuality"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="PadCast" Style="{StaticResource PageTitle}" Margin="0"/>
+                <TextBlock x:Name="AboutVersion" Foreground="{StaticResource Muted}" Margin="0,2,0,0"/>
               </StackPanel>
             </DockPanel>
-            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap"
-                       Text="Click a shortcut, then press the new key or combination (Ctrl, Alt, Shift, Win + key). Esc cancels, Backspace removes it."/>
-            <Grid x:Name="KeyGrid">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-              </Grid.ColumnDefinitions>
-            </Grid>
-            <TextBlock x:Name="KeyNote" Foreground="{StaticResource Warn}" FontSize="11.5" Margin="0,6,0,0"
-                       TextWrapping="Wrap" Visibility="Collapsed"/>
-            <CheckBox x:Name="GlobalKeysCheck" Content="Shortcuts work even when PadCast is in the background"
-                      Margin="0,10,0,0"/>
-            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="Great for a Stream Deck or macro keys. Pick combinations other apps don't use – F13 to F24 are ideal. Esc always stays local."/>
-          </StackPanel>
-        </Border>
-
-        <!-- About -->
-        <Border Style="{StaticResource CardBorder}">
-          <StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-              <TextBlock Style="{StaticResource CardIcon}" Text="&#xE946;"/>
-              <TextBlock Text="ABOUT" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-            </StackPanel>
-            <TextBlock>
-              <Run Text="PadCast" FontWeight="SemiBold"/> <Run x:Name="VersionRun" Foreground="{StaticResource Muted}"/>
-            </TextBlock>
-            <TextBlock Style="{StaticResource Hint}" Text="MIT licensed. Uses UxPlay (GPL-3.0) and GStreamer (LGPL)."/>
-            <WrapPanel Margin="0,10,0,0">
-              <Button Click="WhatsNew_Click" Margin="0,0,8,8">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Style="{StaticResource Icon}" Text="&#xE734;" Margin="0,0,7,0"/>
-                  <TextBlock Text="What's new"/>
-                </StackPanel>
-              </Button>
-              <Button Click="GitHub_Click" Margin="0,0,8,8">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Style="{StaticResource Icon}" Text="&#xE71B;" Margin="0,0,7,0"/>
-                  <TextBlock Text="GitHub"/>
-                </StackPanel>
-              </Button>
-              <Button Click="Support_Click" Margin="0,0,8,8" Background="#3A1E24" BorderBrush="#5C2A33">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Style="{StaticResource Icon}" Text="&#xEB51;" Margin="0,0,7,0" Foreground="{StaticResource Danger}"/>
-                  <TextBlock Text="Support PadCast"/>
-                </StackPanel>
-              </Button>
+            <TextBlock TextWrapping="Wrap" LineHeight="19" Foreground="{StaticResource Muted}" Margin="2,0,0,18"
+                       Text="A free AirPlay receiver for Windows. MIT licensed. Uses UxPlay (GPL-3.0) and GStreamer (LGPL), which keep their own licenses."/>
+            <WrapPanel>
+              <Button Click="WhatsNew_Click" Margin="0,0,8,8" Content="What's new"/>
+              <Button Click="GitHub_Click" Margin="0,0,8,8" Content="GitHub"/>
             </WrapPanel>
-            <TextBlock Style="{StaticResource Hint}" Margin="0,-2,0,0"
-                       Text="Like PadCast? Support the project with a membership on the wh1zze YouTube channel."/>
+            <TextBlock Text="Support PadCast" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <Button Style="{StaticResource RowControl}" Click="Support_Click">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xEB52;" FontSize="13" Margin="0,0,8,0"
+                               Foreground="{StaticResource Danger}"/>
+                    <TextBlock Text="Join on YouTube"/>
+                  </StackPanel>
+                </Button>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Become a member of the wh1zze channel" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="PadCast is free. Memberships help keep it that way." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
           </StackPanel>
-        </Border>
-      </StackPanel>
-    </ScrollViewer>
-  </DockPanel>
+        </Grid>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
 </Window>

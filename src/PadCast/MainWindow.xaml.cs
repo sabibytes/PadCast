@@ -60,7 +60,7 @@ public partial class MainWindow : Window
     private ReceiverSettings? _activeSettings;
     private bool _loadingUi;
     private bool _cleanView;
-    private bool _logVisible = true;
+    private bool _logVisible;
     private GridLength _savedLogHeight = new(180);
     private WindowState _savedState;
 
@@ -136,7 +136,7 @@ public partial class MainWindow : Window
             _closing = true;
             _popOut?.Close();
             ReadFromUi();
-            TrySaveSettings();
+            if (!App.ScreenshotMode) TrySaveSettings();
             _runner.Stop();
         };
     }
@@ -147,7 +147,7 @@ public partial class MainWindow : Window
         UpdateStatusUi();
         UpdateShortcutHints();
         UpdatePopOutUi();
-        VersionText.Text = "v" + _version.ToString(3);
+        SetLogVisible(_settings.ShowLog);
         foreach (var (badge, key) in _badges)
             badge.Visibility = _settings.SeenBadges.Contains(key) ? Visibility.Collapsed : Visibility.Visible;
 
@@ -194,7 +194,7 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this,
                 "uxplay.exe wasn't found.\n\nDownload the full PadCast release from GitHub (it includes UxPlay), " +
-                "or run setup\\Install-UxPlay.ps1, or choose uxplay.exe under Advanced.",
+                "or run setup\\Install-UxPlay.ps1, or choose uxplay.exe in Settings > Advanced.",
                 "PadCast", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -267,7 +267,7 @@ public partial class MainWindow : Window
         _popOut?.Video.Release();
         Log($"! UxPlay stopped unexpectedly (exit code {exitCode}).");
         Log("! Check the lines above. Missing GStreamer plugins? Re-download PadCast or re-run setup\\Install-UxPlay.ps1. " +
-            "Renderer crash? Try Direct3D 11 under Advanced.");
+            "Renderer crash? Try Direct3D 11 in Settings > Video.");
         _status.OnProcessExited();
         _activeSettings = null;
         UpdateStatusUi();
@@ -285,7 +285,7 @@ public partial class MainWindow : Window
         var answer = MessageBox.Show(this,
             "Windows Firewall has to allow PadCast's AirPlay receiver, or your iPad won't be able to connect.\n\n" +
             "Add the firewall rule now? Windows will ask for administrator permission.\n\n" +
-            "(You can do this later under Advanced → Allow through Windows Firewall.)",
+            "(You can do this later in Settings > Connection.)",
             "PadCast – first start", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer == MessageBoxResult.Yes) AddFirewallRule(exe);
     }
@@ -305,7 +305,7 @@ public partial class MainWindow : Window
     }
 
     private string? FindUxPlay() =>
-        UxPlayLocator.Find(UxPlayPathBox.Text.Trim(), AppContext.BaseDirectory);
+        UxPlayLocator.Find(_settings.UxPlayPath.Trim(), AppContext.BaseDirectory);
 
     // ================= Embedded video =================
 
@@ -466,7 +466,7 @@ public partial class MainWindow : Window
             hwnd = w[0];
         if (hwnd == IntPtr.Zero || _status.State != ReceiverState.Mirroring)
         {
-            ShowToast("Nothing to capture yet – start mirroring first", success: false);
+            ShowToast("Nothing to capture until your iPad is mirroring", success: false);
             return;
         }
         if (_popOut == null && WindowState == WindowState.Minimized)
@@ -488,7 +488,7 @@ public partial class MainWindow : Window
             _lastScreenshot = ScreenCapture.SavePng(image, folder, DateTime.Now);
             try { Clipboard.SetImage(image); } catch (Exception) { /* clipboard busy: the file is saved anyway */ }
             Log("Screenshot saved: " + _lastScreenshot);
-            ShowToast("Screenshot saved & copied – click to show", success: true);
+            ShowToast("Screenshot saved and copied. Click to show it.", success: true);
         }
         catch (Exception ex)
         {
@@ -540,7 +540,7 @@ public partial class MainWindow : Window
             var t = DateTime.Now - since;
             parts.Add(t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss"));
         }
-        StatsText.Text = string.Join("  ·  ", parts);
+        StatsText.Text = string.Join("    ", parts);
         StatsText.ToolTip = _stats.Values.Count > 0
             ? "Reported by the iPad:\n" + _stats.Describe()
             : "Waiting for the iPad's first report…";
@@ -635,7 +635,7 @@ public partial class MainWindow : Window
         var np = _nowPlaying;
         NowPlayingCard.Visibility = np.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
         NowPlayingTitle.Text = MusicTitle.Text = np.Title ?? "Unknown title";
-        var by = string.Join(" — ", new[] { np.Artist, np.Album }.Where(x => !string.IsNullOrEmpty(x)));
+        var by = string.Join(", ", new[] { np.Artist, np.Album }.Where(x => !string.IsNullOrEmpty(x)));
         NowPlayingArtist.Text = MusicArtist.Text = by;
         UpdateStatusUi();
     }
@@ -730,10 +730,12 @@ public partial class MainWindow : Window
     /// <summary>For CI screenshots: opens one of the other windows without blocking.</summary>
     public Window? OpenForScreenshot(string page)
     {
+        var settingsPage = page.StartsWith("settings:", StringComparison.Ordinal) ? page[9..] : "General";
+        if (page.StartsWith("settings", StringComparison.Ordinal)) page = "settings";
         switch (page)
         {
             case "settings":
-                var settings = new SettingsWindow(_settings, _version) { Owner = this };
+                var settings = new SettingsWindow(_settings, _version, Capitalize(settingsPage)) { Owner = this };
                 settings.Show();
                 return settings;
             case "whatsnew" when WhatsNew.LoadLatest() is { } latest:
@@ -748,17 +750,62 @@ public partial class MainWindow : Window
         }
     }
 
+    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    /// <summary>For CI screenshots: fakes a receiver state so every screen can be checked without an iPad.</summary>
+    public void ApplyDemo(string state)
+    {
+        if (state == "log")
+        {
+            Log("> uxplay.exe -n PadCast -nh -s 1920x1080@60 -fps 60 -vsync no");
+            AddLogLine("12:00:01  Initialized server socket(s)");
+            AddLogLine("12:00:04  connection request from Demo's iPad (iPad15,5)");
+            AddLogLine("12:00:05  ! lost connection with client");
+            SetLogVisible(true);
+            return;
+        }
+        _activeSettings = _settings.Clone();
+        _activeSettings.ShowStreamStats = true;
+        _status.OnProcessStarted();
+        _status.ProcessLine("Initialized server socket(s) created");
+        if (state == "waiting") return;
+        _status.ProcessLine("connection request from Demo's iPad (iPad15,5) with deviceID = 00:00:00:00:00:00");
+        if (state == "music")
+        {
+            _nowPlaying = new NowPlaying("Weightless", "Marconi Union", "Ambient Transmissions");
+            UpdateNowPlayingUi();
+            return;
+        }
+        _status.ProcessLine("h265 vps size 24");
+        _stats.ProcessLine("<plist version=\"1.0\"><dict><key>FPS</key><real>60</real></dict></plist>");
+        _mirroringSince = DateTime.Now.AddMinutes(-12).AddSeconds(-34);
+        // Stand in for the iPad's picture.
+        StageGrid.Children.Add(new Border
+        {
+            Background = new LinearGradientBrush(Color.FromRgb(0x1D, 0x3B, 0x8F), Color.FromRgb(0x6A, 0x2C, 0x9E), 35),
+            Margin = new Thickness(0),
+        });
+        Placeholder.Visibility = Visibility.Collapsed;
+        UpdateStatsText();
+    }
+
     // ================= Settings window =================
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         MarkBadgeSeen(SettingsBadge);
+        OpenSettings("General");
+    }
+
+    private void OpenSettings(string page)
+    {
         ReadFromUi();
         var before = _settings;
-        var dlg = new SettingsWindow(before, _version)
+        var dlg = new SettingsWindow(before, _version, page)
         {
             Owner = this,
             CheckForUpdatesNow = () => CheckForUpdatesAsync(manual: true),
+            Log = Log,
         };
         dlg.ShowWhatsNew = () => ShowWhatsNew(dlg);
         _hotkeys.Suspended = true;
@@ -783,12 +830,25 @@ public partial class MainWindow : Window
         UpdateShortcutHints();
         _popOut?.UpdatePin();
 
-        if (_runner.IsRunning && _activeSettings is { } a &&
-            (a.Rotation != after.Rotation || a.Flip != after.Flip || a.MusicMode != after.MusicMode ||
-             a.ShowStreamStats != after.ShowStreamStats))
-            SetRestartHint(true);
+        LoadToUi();
+        CheckRestartNeeded();
         TrySaveSettings();
         UpdateStatusUi();
+    }
+
+    /// <summary>Shows "Restart to use the new settings" when the running receiver was started differently.</summary>
+    private void CheckRestartNeeded()
+    {
+        if (!_runner.IsRunning || _activeSettings is not { } a)
+        {
+            SetRestartHint(false);
+            return;
+        }
+        var stamp = new DateTime(2000, 1, 1);
+        var then = UxPlayArguments.ToDisplayString(UxPlayArguments.Build(a, stamp, null, null));
+        var now = UxPlayArguments.ToDisplayString(UxPlayArguments.Build(_settings, stamp, null, null));
+        SetRestartHint(then != now || a.MusicMode != _settings.MusicMode || a.ShowStreamStats != _settings.ShowStreamStats ||
+                       a.EmbedVideo != _settings.EmbedVideo || a.UxPlayPath != _settings.UxPlayPath);
     }
 
     // ================= Shortcut hints =================
@@ -803,7 +863,7 @@ public partial class MainWindow : Window
         StartStopKey.Text = KeyName(HotkeyAction.StartStop);
         CleanViewButton.ToolTip = "Only the video, borderless fullscreen – for OBS window capture" +
                                   Hint(HotkeyAction.CleanView) + ". Esc leaves it.";
-        LogToggleButton.ToolTip = "Show or hide the log" + Hint(HotkeyAction.ToggleLog);
+        LogToggleButton.ToolTip = "Show or hide what the receiver is doing" + Hint(HotkeyAction.ToggleLog);
         MuteButton.ToolTip = "Mute / unmute" + Hint(HotkeyAction.Mute);
         ScreenshotButton.ToolTip = "Save a PNG of the video to Pictures\\PadCast and copy it" + Hint(HotkeyAction.Screenshot);
         UpdatePopOutUi();
@@ -836,12 +896,15 @@ public partial class MainWindow : Window
 
         var color = state switch
         {
-            ReceiverState.Waiting => Color.FromRgb(0x5B, 0x8D, 0xEF),
-            ReceiverState.Starting or ReceiverState.Connected => Color.FromRgb(0xF2, 0xB8, 0x4B),
-            ReceiverState.Mirroring => Color.FromRgb(0x3D, 0xD6, 0x8C),
-            _ => Color.FromRgb(0x5D, 0x61, 0x6C),
+            ReceiverState.Waiting => Color.FromRgb(0x63, 0x66, 0xFF),
+            ReceiverState.Starting or ReceiverState.Connected => Color.FromRgb(0xF5, 0xB8, 0x3D),
+            ReceiverState.Mirroring => Color.FromRgb(0x3D, 0xDC, 0x97),
+            _ => Color.FromRgb(0x66, 0x6E, 0x82),
         };
-        StatusDot.Fill = new SolidColorBrush(color);
+        var stopped = state == ReceiverState.Stopped;
+        // Stopped is a hollow ring: "off", not "a grey kind of on".
+        StatusDot.Fill = stopped ? Brushes.Transparent : new SolidColorBrush(color);
+        StatusDot.Stroke = new SolidColorBrush(color);
         StatusHalo.Fill = new SolidColorBrush(color);
         // Gentle pulse while waiting for the iPad, steady otherwise.
         if (state == ReceiverState.Waiting)
@@ -856,37 +919,35 @@ public partial class MainWindow : Window
         else
         {
             StatusHalo.BeginAnimation(OpacityProperty, null);
-            StatusHalo.Opacity = state == ReceiverState.Stopped ? 0.12 : 0.22;
+            StatusHalo.Opacity = stopped ? 0 : 0.22;
         }
 
-        var recording = s.RecordToMp4 ? " · Recording" : "";
+        var recording = s.RecordToMp4 ? ", recording" : "";
         (StatusText.Text, StatusDetail.Text) = state switch
         {
-            ReceiverState.Stopped => ("Stopped", "Press Start to go live"),
-            ReceiverState.Starting => ("Starting…", "Launching UxPlay"),
-            ReceiverState.Waiting => ("Ready", $"Visible as {name}"),
+            ReceiverState.Stopped => ("Receiver is off", "Start it to connect your iPad."),
+            ReceiverState.Starting => ("Starting…", "Getting the receiver ready."),
+            ReceiverState.Waiting => ("Waiting for your iPad", $"Visible as {name}"),
             ReceiverState.Connected when music => (_status.ClientName ?? "iPad", "Playing music"),
             ReceiverState.Connected => ("Connecting…", _status.ClientName ?? "iPad"),
-            ReceiverState.Mirroring => (_status.ClientName ?? "iPad",
-                $"Mirroring · {_status.Codec}{recording}"),
+            ReceiverState.Mirroring => (_status.ClientName ?? "iPad", $"Mirroring in {_status.Codec}{recording}"),
             _ => (state.ToString(), ""),
         };
 
         var running = state != ReceiverState.Stopped;
         StartStopIcon.Text = running ? "\uE71A" : "\uE768";
         StartStopLabel.Text = running ? "Stop receiver" : "Start receiver";
-        StartStopButton.Background = running
-            ? new SolidColorBrush(Color.FromRgb(0x33, 0x35, 0x3F))
-            : (Brush)FindResource("Accent");
+        StartStopButton.Background = (Brush)FindResource(running ? "Field" : "Signature");
+        ScreenshotButton.IsEnabled = state == ReceiverState.Mirroring;
 
         StepName.Text = name;
         ConnectSteps.Visibility = state is ReceiverState.Stopped or ReceiverState.Waiting
             ? Visibility.Visible : Visibility.Collapsed;
         (PlaceholderTitle.Text, PlaceholderText.Text) = state switch
         {
-            ReceiverState.Stopped => ("Ready when you are", "Press Start, then connect from your iPad."),
+            ReceiverState.Stopped => ("Your iPad, on this screen", "Start the receiver, then on your iPad:"),
             ReceiverState.Starting => ("Starting…", ""),
-            ReceiverState.Waiting => ("Waiting for your iPad", "PadCast is visible on your network."),
+            ReceiverState.Waiting => ("Ready for your iPad", "On your iPad:"),
             ReceiverState.Connected => ($"{_status.ClientName} is connecting…", ""),
             ReceiverState.Mirroring when s.ObsRtpOutput => ("Sending video to OBS",
                 $"UDP port {s.ObsRtpPort}. Audio plays here." + (s.RecordToMp4 ? " Recording to MP4." : "")),
@@ -905,7 +966,7 @@ public partial class MainWindow : Window
             {
                 ReceiverState.Stopped => "The receiver is stopped.",
                 ReceiverState.Mirroring when !s.EmbedVideo || s.ObsRtpOutput =>
-                    "The video isn't shown in PadCast (see Advanced / OBS).",
+                    "The video isn't shown in PadCast (see Settings > Video and Recording).",
                 _ => "Waiting for video…",
             });
 
@@ -1001,55 +1062,22 @@ public partial class MainWindow : Window
     {
         _loadingUi = true;
         var s = _settings;
-        DeviceNameBox.Text = s.DeviceName;
-        HideHostCheck.IsChecked = s.HideHostName;
         QualityCombo.SelectedIndex = (int)s.Quality;
-        CustomWidthBox.Text = s.CustomWidth.ToString();
-        CustomHeightBox.Text = s.CustomHeight.ToString();
-        CustomFpsBox.Text = s.CustomFps.ToString();
-        CustomHevcCheck.IsChecked = s.CustomHevc;
-        AudioCheck.IsChecked = s.AudioEnabled;
-        LowLatencyCheck.IsChecked = s.LowLatency;
         RecordCheck.IsChecked = s.RecordToMp4;
-        RecordFolderBox.Text = s.RecordingFolder;
-        ObsCheck.IsChecked = s.ObsRtpOutput;
-        ObsPortBox.Text = s.ObsRtpPort.ToString();
-        UxPlayPathBox.Text = s.UxPlayPath;
-        SinkCombo.SelectedIndex = (int)s.VideoSink;
-        EmbedCheck.IsChecked = s.EmbedVideo;
-        FixedPortsCheck.IsChecked = s.FixedPorts;
-        PinBox.Text = s.Pin;
-        ExtraArgsBox.Text = s.ExtraArguments;
         VolumeSlider.Value = Math.Clamp(s.Volume, 0, 100);
         _loadingUi = false;
         UpdateVolumeUi();
         UpdateAudioCard();
         UpdateQualityUi();
-        UpdateUxPlayFound();
+        UpdateRecordHint();
     }
 
+    /// <summary>Reads the quick settings in the sidebar. Everything else is changed in the Settings window.</summary>
     private void ReadFromUi()
     {
         var s = _settings;
-        s.DeviceName = DeviceNameBox.Text.Trim();
-        s.HideHostName = HideHostCheck.IsChecked == true;
         s.Quality = (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex);
-        s.CustomWidth = ParseInt(CustomWidthBox.Text, s.CustomWidth);
-        s.CustomHeight = ParseInt(CustomHeightBox.Text, s.CustomHeight);
-        s.CustomFps = ParseInt(CustomFpsBox.Text, s.CustomFps);
-        s.CustomHevc = CustomHevcCheck.IsChecked == true;
-        s.AudioEnabled = AudioCheck.IsChecked == true;
-        s.LowLatency = LowLatencyCheck.IsChecked == true;
         s.RecordToMp4 = RecordCheck.IsChecked == true;
-        s.RecordingFolder = RecordFolderBox.Text.Trim();
-        s.ObsRtpOutput = ObsCheck.IsChecked == true;
-        s.ObsRtpPort = ParseInt(ObsPortBox.Text, s.ObsRtpPort);
-        s.UxPlayPath = UxPlayPathBox.Text.Trim();
-        s.VideoSink = (VideoSink)Math.Max(0, SinkCombo.SelectedIndex);
-        s.EmbedVideo = EmbedCheck.IsChecked == true;
-        s.FixedPorts = FixedPortsCheck.IsChecked == true;
-        s.Pin = PinBox.Text.Trim();
-        s.ExtraArguments = ExtraArgsBox.Text.Trim();
     }
 
     private static int ParseInt(string text, int fallback) =>
@@ -1064,9 +1092,10 @@ public partial class MainWindow : Window
     private void Setting_Changed(object sender, RoutedEventArgs e)
     {
         if (_loadingUi) return;
-        if (ReferenceEquals(sender, UxPlayPathBox)) UpdateUxPlayFound();
-        if (ReferenceEquals(sender, AudioCheck)) UpdateAudioCard();
-        if (_runner.IsRunning) SetRestartHint(true);
+        ReadFromUi();
+        UpdateRecordHint();
+        CheckRestartNeeded();
+        TrySaveSettings();
     }
 
     private void Quality_Changed(object sender, SelectionChangedEventArgs e)
@@ -1077,31 +1106,26 @@ public partial class MainWindow : Window
 
     private void UpdateQualityUi()
     {
-        if (CustomPanel == null) return;
+        if (QualityHint == null) return;
         var preset = (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex);
-        CustomPanel.Visibility = preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
-        QualityHint.Text = preset switch
-        {
-            QualityPreset.Standard => "Most compatible. Fine on any Wi-Fi.",
-            QualityPreset.High => "Sharp and smooth. Good 5 GHz Wi-Fi or Ethernet.",
-            QualityPreset.Native => "Full iPad resolution. Use Ethernet (USB-C adapter on the iPad) for best results.",
-            _ => "The iPad treats these as a request and may pick something lower.",
-        };
+        QualityHint.Text = preset == QualityPreset.Custom
+            ? $"{_settings.CustomWidth} × {_settings.CustomHeight}, {_settings.CustomFps} fps. Change it in Settings > Video."
+            : SettingsWindow.QualityDescription(preset);
     }
 
-    private void UpdateUxPlayFound()
+    private void UpdateRecordHint()
     {
-        var found = FindUxPlay();
-        UxPlayFoundText.Text = found == null
-            ? "Not found – download the full release or run setup\\Install-UxPlay.ps1"
-            : (UxPlayEnvironment.IsBundled(found, AppContext.BaseDirectory) ? "Using the bundled UxPlay" : "Using " + found);
+        if (RecordHint == null) return;
+        RecordHint.Text = "Saved to " + _settings.RecordingFolder;
+        RecordHint.ToolTip = _settings.RecordingFolder;
+        RecordHint.Visibility = RecordCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateAudioCard()
     {
-        var on = AudioCheck.IsChecked == true;
+        var on = _settings.AudioEnabled;
         VolumeCard.IsEnabled = on;
-        VolumeCard.ToolTip = on ? null : "Audio is turned off under Audio & latency";
+        VolumeCard.ToolTip = on ? null : "Audio is turned off in Settings > Audio";
     }
 
     private void SetRestartHint(bool show)
@@ -1109,46 +1133,12 @@ public partial class MainWindow : Window
         RestartHint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // ================= Buttons =================
-
-    private void BrowseRecording_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFolderDialog { Title = "Folder for recordings" };
-        if (Directory.Exists(RecordFolderBox.Text)) dlg.InitialDirectory = RecordFolderBox.Text;
-        if (dlg.ShowDialog(this) == true) RecordFolderBox.Text = dlg.FolderName;
-    }
-
-    private void BrowseUxPlay_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFileDialog { Title = "Find uxplay.exe", Filter = "uxplay.exe|uxplay.exe|Programs|*.exe" };
-        if (dlg.ShowDialog(this) == true) UxPlayPathBox.Text = dlg.FileName;
-    }
-
     private void OpenRecordings_Click(object sender, RoutedEventArgs e)
     {
-        var folder = RecordFolderBox.Text.Trim();
+        var folder = _settings.RecordingFolder.Trim();
         if (folder.Length == 0) return;
         Directory.CreateDirectory(folder);
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
-    }
-
-    private void CopyObs_Click(object sender, RoutedEventArgs e)
-    {
-        ReadFromUi();
-        Clipboard.SetText(UxPlayArguments.ObsPipeline(_settings));
-        Log("OBS pipeline copied: " + UxPlayArguments.ObsPipeline(_settings));
-    }
-
-    private void Firewall_Click(object sender, RoutedEventArgs e)
-    {
-        var exe = FindUxPlay();
-        if (exe == null)
-        {
-            MessageBox.Show(this, "Find uxplay.exe first.", "PadCast");
-            return;
-        }
-        _settings.FirewallPromptedFor = exe;
-        AddFirewallRule(exe);
     }
 
     // ================= View: clean view + log =================
@@ -1176,7 +1166,7 @@ public partial class MainWindow : Window
         {
             WindowStyle = WindowStyle.SingleBorderWindow;
             WindowState = _savedState;
-            SidebarColumn.Width = new GridLength(340);
+            SidebarColumn.Width = new GridLength(304);
             Sidebar.Visibility = Visibility.Visible;
             VideoToolbar.Visibility = Visibility.Visible;
             ShowLogRows(_logVisible);
@@ -1187,7 +1177,9 @@ public partial class MainWindow : Window
     private void SetLogVisible(bool visible)
     {
         _logVisible = visible;
-        LogToggleLabel.Text = visible ? "Hide log" : "Show log";
+        _settings.ShowLog = visible;
+        if (visible) LogToggleButton.SetResourceReference(ForegroundProperty, "AccentText");
+        else LogToggleButton.ClearValue(ForegroundProperty);
         if (!_cleanView) ShowLogRows(visible);
     }
 
