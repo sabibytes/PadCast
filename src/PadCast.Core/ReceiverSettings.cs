@@ -125,7 +125,7 @@ public sealed class ReceiverSettings
     public double PopOutTop { get; set; } = double.NaN;
     public double PopOutWidth { get; set; } = 480;
     public double PopOutHeight { get; set; } = 380;
-    public bool PopOutTopmost { get; set; } = true;
+    public bool PopOutTopmost { get; set; }
 
     /// <summary>Embed the UxPlay video window inside the PadCast window.</summary>
     public bool EmbedVideo { get; set; } = true;
