@@ -1,0 +1,99 @@
+using PadCast.Core;
+using Xunit;
+
+public class ArgumentsTests
+{
+    private static readonly DateTime Now = new(2026, 12, 14, 15, 30, 5);
+
+    [Fact]
+    public void Defaults_UseHevc1440p60_LowLatency_D3D12_FixedPorts()
+    {
+        var args = UxPlayArguments.Build(new ReceiverSettings(), Now);
+        Assert.Equal(new[]
+        {
+            "-n", "PadCast", "-nh", "-h265", "-s", "2560x1440@60", "-fps", "60",
+            "-vsync", "no", "-as", "wasapisink", "-vs", "d3d12videosink", "-p",
+        }, args);
+    }
+
+    [Fact]
+    public void Native_RequestsIpadPanelHeight()
+    {
+        var args = UxPlayArguments.Build(new ReceiverSettings { Quality = QualityPreset.Native }, Now);
+        Assert.Contains("2732x2048@60", args);
+        Assert.Contains("-h265", args);
+    }
+
+    [Fact]
+    public void Standard_IsH264()
+    {
+        var args = UxPlayArguments.Build(new ReceiverSettings { Quality = QualityPreset.Standard }, Now);
+        Assert.DoesNotContain("-h265", args);
+        Assert.Contains("1920x1080@60", args);
+    }
+
+    [Fact]
+    public void Recording_UsesTimestampedPathAsSingleArgument()
+    {
+        var s = new ReceiverSettings { RecordToMp4 = true, RecordingFolder = "/My Videos" };
+        var args = UxPlayArguments.Build(s, Now);
+        var i = args.IndexOf("-mp4");
+        Assert.Equal(Path.Combine("/My Videos", "PadCast_2026-12-14_15-30-05"), args[i + 1]);
+    }
+
+    [Fact]
+    public void ObsOutput_ReplacesVideoSink()
+    {
+        var s = new ReceiverSettings { ObsRtpOutput = true, ObsRtpPort = 5555 };
+        var args = UxPlayArguments.Build(s, Now);
+        Assert.DoesNotContain("-vs", args);
+        Assert.Contains("config-interval=1 ! udpsink host=127.0.0.1 port=5555", args);
+        Assert.Contains("H265", UxPlayArguments.ObsPipeline(s));
+    }
+
+    [Fact]
+    public void AudioOff_And_Pin_And_Extra()
+    {
+        var s = new ReceiverSettings { AudioEnabled = false, Pin = "1234", ExtraArguments = "-reset 0 -vd \"avdec_h264 max-threads=4\"" };
+        var args = UxPlayArguments.Build(s, Now);
+        Assert.Equal("0", args[args.IndexOf("-as") + 1]);
+        Assert.Equal("1234", args[args.IndexOf("-pin") + 1]);
+        Assert.Equal(new[] { "-reset", "0", "-vd", "avdec_h264 max-threads=4" }, args.TakeLast(4));
+    }
+
+    [Theory]
+    [InlineData("1234", true)]
+    [InlineData("0000", false)]
+    [InlineData("123", false)]
+    [InlineData("12a4", false)]
+    public void PinValidation(string pin, bool ok) => Assert.Equal(ok, UxPlayArguments.IsValidPin(pin));
+
+    [Fact]
+    public void Validate_ReportsProblems()
+    {
+        var s = new ReceiverSettings { DeviceName = " ", Pin = "12", RecordToMp4 = true, Quality = QualityPreset.Custom, CustomFps = 0 };
+        Assert.Equal(4, UxPlayArguments.Validate(s).Count);
+        Assert.Empty(UxPlayArguments.Validate(new ReceiverSettings()));
+    }
+
+    [Fact]
+    public void SettingsRoundTrip()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        new ReceiverSettings { DeviceName = "wh1zze", Quality = QualityPreset.Native }.Save(path);
+        var loaded = ReceiverSettings.Load(path);
+        Assert.Equal("wh1zze", loaded.DeviceName);
+        Assert.Equal(QualityPreset.Native, loaded.Quality);
+        File.WriteAllText(path, "{ broken");
+        Assert.Equal("PadCast", ReceiverSettings.Load(path).DeviceName);
+        File.Delete(path);
+    }
+
+    [Fact]
+    public void Locator_PrefersConfiguredPath_ThenMsys2()
+    {
+        Assert.Equal("x", UxPlayLocator.Find("x", exists: p => p == "x"));
+        var expected = Path.Combine(@"C:\msys64", "ucrt64", "bin", "uxplay.exe");
+        Assert.Equal(expected, UxPlayLocator.Find("", exists: p => p == expected));
+    }
+}

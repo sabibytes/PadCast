@@ -1,0 +1,64 @@
+using PadCast.Core;
+using Xunit;
+
+public class StatusTests
+{
+    [Fact]
+    public void FullSession()
+    {
+        var s = new ReceiverStatus();
+        var changes = 0;
+        s.Changed += () => changes++;
+
+        s.OnProcessStarted();
+        Assert.Equal(ReceiverState.Starting, s.State);
+
+        s.ProcessLine("Initialized server socket(s)");
+        Assert.Equal(ReceiverState.Waiting, s.State);
+
+        // A discovery probe connects and leaves without changing anything.
+        s.ProcessLine("Accepted IPv4 client on socket 7, port 7000");
+        s.ProcessLine("Connection closed on socket 7");
+        Assert.Equal(ReceiverState.Waiting, s.State);
+
+        s.ProcessLine("Accepted IPv4 client on socket 8, port 7000");
+        s.ProcessLine("connection request from Max's iPad (iPad15,5) with deviceID = AA:BB:CC:DD:EE:FF");
+        Assert.Equal(ReceiverState.Connected, s.State);
+        Assert.Equal("Max's iPad", s.ClientName);
+        Assert.Equal("iPad15,5", s.ClientModel);
+
+        s.ProcessLine("h265 vps size 24");
+        Assert.Equal(ReceiverState.Mirroring, s.State);
+        Assert.Equal("HEVC", s.Codec);
+        Assert.Contains("Max's iPad", s.Describe());
+
+        s.ProcessLine("Connection closed on socket 8");
+        s.ProcessLine("Removing connection for socket 8");
+        Assert.Equal(ReceiverState.Waiting, s.State);
+        Assert.Null(s.ClientName);
+
+        s.OnProcessExited();
+        Assert.Equal(ReceiverState.Stopped, s.State);
+        Assert.Equal(6, changes);
+    }
+
+    [Fact]
+    public void H264_And_LostConnection()
+    {
+        var s = new ReceiverStatus();
+        s.OnProcessStarted();
+        s.ProcessLine("Initialized server socket(s)");
+        s.ProcessLine("raop_rtp_mirror: SPS+PPS header size = 30");
+        Assert.Equal("H.264", s.Codec);
+        Assert.True(s.ProcessLine("*** ERROR lost connection with client (network problem?)"));
+        Assert.Equal(ReceiverState.Waiting, s.State);
+    }
+
+    [Fact]
+    public void ErrorAndNormalLines()
+    {
+        var s = new ReceiverStatus();
+        Assert.True(s.ProcessLine("*** ERROR: something broke"));
+        Assert.False(s.ProcessLine("UxPlay 1.74: An Open-Source AirPlay mirroring and audio-streaming server."));
+    }
+}
