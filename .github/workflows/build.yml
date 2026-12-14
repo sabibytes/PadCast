@@ -100,6 +100,28 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           -o "$env:RUNNER_TEMP/out/PadCast"
 
+      - name: UI screenshot
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $png = "$env:RUNNER_TEMP/screenshot.png"
+          $p = Start-Process "$env:RUNNER_TEMP/out/PadCast/PadCast.exe" -ArgumentList '--screenshot', $png -PassThru
+          if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'PadCast did not exit' }
+          if (-not (Test-Path $png)) { throw 'No screenshot written' }
+          Write-Host ("Screenshot: {0:N0} bytes" -f (Get-Item $png).Length)
+          # Printed into the log so it can be checked without downloading artifacts.
+          Write-Host '----- BEGIN SCREENSHOT BASE64 -----'
+          [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)) -split '(.{1,4000})' | Where-Object { $_ } | ForEach-Object { Write-Host $_ }
+          Write-Host '----- END SCREENSHOT BASE64 -----'
+          Move-Item $png "$env:RUNNER_TEMP/ui-screenshot.png"
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: ui-screenshot
+          path: ${{ runner.temp }}/ui-screenshot.png
+          if-no-files-found: ignore
+
       - name: Assemble zip
         id: zip
         shell: pwsh

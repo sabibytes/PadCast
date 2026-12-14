@@ -42,6 +42,11 @@ public sealed class ReceiverSettings
 
     public bool AudioEnabled { get; set; } = true;
 
+    /// <summary>Playback volume of the iPad's audio on this PC, 0–100 (applied live, no restart).</summary>
+    public int Volume { get; set; } = 100;
+
+    public bool Muted { get; set; }
+
     /// <summary>Turns off A/V timestamp sync (-vsync no): lower latency, no dropped frames.</summary>
     public bool LowLatency { get; set; } = true;
 

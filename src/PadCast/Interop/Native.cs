@@ -97,6 +97,19 @@ internal static class Native
         return found;
     }
 
+    // ----- Dark title bar (Windows 10 20H1+ / Windows 11) -----
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    public static void UseDarkTitleBar(IntPtr hwnd)
+    {
+        var on = 1;
+        // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE; 19 was used by Windows 10 builds before 20H1.
+        if (DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int)) != 0)
+            DwmSetWindowAttribute(hwnd, 19, ref on, sizeof(int));
+    }
+
     // ----- Job object: makes Windows kill uxplay.exe if PadCast closes or crashes -----
 
     private const int JobObjectExtendedLimitInformation = 9;

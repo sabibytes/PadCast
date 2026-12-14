@@ -4,7 +4,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using PadCast.Core;
@@ -27,13 +29,15 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _logTimer;
     private readonly DispatcherTimer _windowTimer;
     private readonly WindowHotkeys _hotkeys;
+    private readonly AppAudioVolume _audio = new();
+    private readonly DispatcherTimer _volumeTimer;
 
     /// <summary>Settings the running receiver was started with (to show the right hints).</summary>
     private ReceiverSettings? _activeSettings;
     private bool _loadingUi;
     private bool _cleanView;
     private bool _logVisible = true;
-    private GridLength _savedLogHeight = new(170);
+    private GridLength _savedLogHeight = new(180);
     private WindowState _savedState;
 
     public MainWindow()
@@ -48,6 +52,10 @@ public partial class MainWindow : Window
             (_, _) => FlushLog(), Dispatcher);
         _windowTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal,
             (_, _) => TrackVideoWindow(), Dispatcher) { IsEnabled = false };
+        // UxPlay only gets a Windows audio session once the iPad sends sound (and a new one per
+        // connection), so keep applying the chosen volume while the receiver runs.
+        _volumeTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(1500), DispatcherPriority.Background,
+            (_, _) => ApplyVolume(), Dispatcher) { IsEnabled = false };
 
         _runner.OutputLine += line => _pendingLines.Enqueue(line);
         _runner.Exited += code => Dispatcher.BeginInvoke(() => OnReceiverExited(code));
@@ -62,12 +70,14 @@ public partial class MainWindow : Window
             if (FindUxPlay() == null)
                 Log("! uxplay.exe not found. Download the full PadCast release, or run setup\\Install-UxPlay.ps1.");
         };
+        SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
         PreviewKeyDown += OnKey;
         _hotkeys = new WindowHotkeys(this);
         _hotkeys.Add(Key.F5, false, ToggleReceiver);
         _hotkeys.Add(Key.F11, false, () => SetCleanView(!_cleanView));
         _hotkeys.Add(Key.Escape, false, () => SetCleanView(false), () => _cleanView);
         _hotkeys.Add(Key.L, true, () => SetLogVisible(!_logVisible));
+        _hotkeys.Add(Key.M, true, ToggleMute);
         Closing += (_, _) =>
         {
             ReadFromUi();
@@ -136,6 +146,7 @@ public partial class MainWindow : Window
         }
 
         _windowTimer.IsEnabled = _settings.EmbedVideo && !_settings.ObsRtpOutput;
+        _volumeTimer.IsEnabled = _settings.AudioEnabled;
         SetRestartHint(false);
         UpdateStatusUi();
     }
@@ -143,6 +154,7 @@ public partial class MainWindow : Window
     private void StopReceiver()
     {
         _windowTimer.IsEnabled = false;
+        _volumeTimer.IsEnabled = false;
         Video.Release();
         _runner.Stop();
         FlushLog();
@@ -158,6 +170,7 @@ public partial class MainWindow : Window
         if (exitCode == null) return; // we stopped it ourselves
         FlushLog();
         _windowTimer.IsEnabled = false;
+        _volumeTimer.IsEnabled = false;
         Video.ForgetDeadChild();
         Video.Release();
         Log($"! UxPlay stopped unexpectedly (exit code {exitCode}).");
@@ -232,30 +245,62 @@ public partial class MainWindow : Window
 
     private void UpdateStatusUi()
     {
-        StatusText.Text = _status.Describe();
-        StatusDot.Fill = new SolidColorBrush(_status.State switch
-        {
-            ReceiverState.Waiting => Color.FromRgb(0x3B, 0x82, 0xF6),
-            ReceiverState.Starting or ReceiverState.Connected => Color.FromRgb(0xF5, 0xB0, 0x41),
-            ReceiverState.Mirroring => Color.FromRgb(0x22, 0xC5, 0x5E),
-            _ => Colors.Gray,
-        });
-
-        var running = _status.State != ReceiverState.Stopped;
-        StartStopButton.Content = running ? "Stop receiver  (F5)" : "Start receiver  (F5)";
-        StartStopButton.Background = running
-            ? new SolidColorBrush(Color.FromRgb(0x4B, 0x50, 0x5C))
-            : (Brush)FindResource("Accent");
-
         var s = _activeSettings ?? _settings;
         var name = s.DeviceName.Trim() + (s.HideHostName ? "" : "@" + Environment.MachineName);
-        (PlaceholderTitle.Text, PlaceholderText.Text) = _status.State switch
+        var state = _status.State;
+
+        var color = state switch
         {
-            ReceiverState.Stopped => ("Press Start",
-                "Then on your iPad: swipe down from the top-right corner → Screen Mirroring → pick " + name + "."),
+            ReceiverState.Waiting => Color.FromRgb(0x5B, 0x8D, 0xEF),
+            ReceiverState.Starting or ReceiverState.Connected => Color.FromRgb(0xF2, 0xB8, 0x4B),
+            ReceiverState.Mirroring => Color.FromRgb(0x3D, 0xD6, 0x8C),
+            _ => Color.FromRgb(0x5D, 0x61, 0x6C),
+        };
+        StatusDot.Fill = new SolidColorBrush(color);
+        StatusHalo.Fill = new SolidColorBrush(color);
+        // Gentle pulse while waiting for the iPad, steady otherwise.
+        if (state == ReceiverState.Waiting)
+        {
+            StatusHalo.BeginAnimation(OpacityProperty, new DoubleAnimation(0.08, 0.35, TimeSpan.FromSeconds(1.1))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase(),
+            });
+        }
+        else
+        {
+            StatusHalo.BeginAnimation(OpacityProperty, null);
+            StatusHalo.Opacity = state == ReceiverState.Stopped ? 0.12 : 0.22;
+        }
+
+        var recording = s.RecordToMp4 ? " · Recording" : "";
+        (StatusText.Text, StatusDetail.Text) = state switch
+        {
+            ReceiverState.Stopped => ("Stopped", "Press Start to go live"),
+            ReceiverState.Starting => ("Starting…", "Launching UxPlay"),
+            ReceiverState.Waiting => ("Ready", $"Visible as {name}"),
+            ReceiverState.Connected => ("Connecting…", _status.ClientName ?? "iPad"),
+            ReceiverState.Mirroring => (_status.ClientName ?? "iPad",
+                $"Mirroring · {_status.Codec}{recording}"),
+            _ => (state.ToString(), ""),
+        };
+
+        var running = state != ReceiverState.Stopped;
+        StartStopIcon.Text = running ? "\uE71A" : "\uE768";
+        StartStopLabel.Text = running ? "Stop receiver" : "Start receiver";
+        StartStopButton.Background = running
+            ? new SolidColorBrush(Color.FromRgb(0x33, 0x35, 0x3F))
+            : (Brush)FindResource("Accent");
+
+        StepName.Text = name;
+        ConnectSteps.Visibility = state is ReceiverState.Stopped or ReceiverState.Waiting
+            ? Visibility.Visible : Visibility.Collapsed;
+        (PlaceholderTitle.Text, PlaceholderText.Text) = state switch
+        {
+            ReceiverState.Stopped => ("Ready when you are", "Press Start, then connect from your iPad."),
             ReceiverState.Starting => ("Starting…", ""),
-            ReceiverState.Waiting => ("Ready",
-                "On your iPad: swipe down from the top-right corner → Screen Mirroring → pick " + name + "."),
+            ReceiverState.Waiting => ("Waiting for your iPad", "PadCast is visible on your network."),
             ReceiverState.Connected => ($"{_status.ClientName} is connecting…", ""),
             ReceiverState.Mirroring when s.ObsRtpOutput => ("Sending video to OBS",
                 $"UDP port {s.ObsRtpPort}. Audio plays here." + (s.RecordToMp4 ? " Recording to MP4." : "")),
@@ -265,11 +310,51 @@ public partial class MainWindow : Window
             _ => ("", ""),
         };
 
-        Title = _status.State == ReceiverState.Mirroring
+        Title = state == ReceiverState.Mirroring
             ? $"PadCast – {_status.ClientName}" + (s.RecordToMp4 ? " (recording)" : "")
             : "PadCast";
 
         UpdateVideoVisibility();
+    }
+
+    // ================= Volume =================
+
+    private void Volume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (VolumeText == null) return; // during InitializeComponent
+        _settings.Volume = (int)Math.Round(VolumeSlider.Value);
+        if (_settings.Volume > 0 && _settings.Muted && !_loadingUi) _settings.Muted = false;
+        UpdateVolumeUi();
+        ApplyVolume();
+    }
+
+    private void Volume_Wheel(object sender, MouseWheelEventArgs e)
+    {
+        VolumeSlider.Value = Math.Clamp(VolumeSlider.Value + (e.Delta > 0 ? 5 : -5), 0, 100);
+        e.Handled = true;
+    }
+
+    private void Mute_Click(object sender, RoutedEventArgs e) => ToggleMute();
+
+    private void ToggleMute()
+    {
+        _settings.Muted = !_settings.Muted;
+        UpdateVolumeUi();
+        ApplyVolume();
+    }
+
+    private void UpdateVolumeUi()
+    {
+        var silent = _settings.Muted || _settings.Volume == 0;
+        MuteIcon.Text = silent ? "\uE74F" : "\uE767";
+        VolumeText.Text = _settings.Muted ? "Muted" : $"{_settings.Volume}%";
+        VolumeSlider.Opacity = _settings.Muted ? 0.45 : 1;
+    }
+
+    private void ApplyVolume()
+    {
+        if (_runner.ProcessId is int pid)
+            _audio.Apply(pid, _settings.Volume / 100f, _settings.Muted);
     }
 
     // ================= Log =================
@@ -332,7 +417,10 @@ public partial class MainWindow : Window
         StatsCheck.IsChecked = s.ShowStreamStats;
         PinBox.Text = s.Pin;
         ExtraArgsBox.Text = s.ExtraArguments;
+        VolumeSlider.Value = Math.Clamp(s.Volume, 0, 100);
         _loadingUi = false;
+        UpdateVolumeUi();
+        UpdateAudioCard();
         UpdateQualityUi();
         UpdateUxPlayFound();
     }
@@ -375,6 +463,7 @@ public partial class MainWindow : Window
     {
         if (_loadingUi) return;
         if (ReferenceEquals(sender, UxPlayPathBox)) UpdateUxPlayFound();
+        if (ReferenceEquals(sender, AudioCheck)) UpdateAudioCard();
         if (_runner.IsRunning) SetRestartHint(true);
     }
 
@@ -406,9 +495,16 @@ public partial class MainWindow : Window
             : (UxPlayEnvironment.IsBundled(found, AppContext.BaseDirectory) ? "Using the bundled UxPlay" : "Using " + found);
     }
 
+    private void UpdateAudioCard()
+    {
+        var on = AudioCheck.IsChecked == true;
+        VolumeCard.IsEnabled = on;
+        VolumeCard.ToolTip = on ? null : "Audio is turned off under Audio & latency";
+    }
+
     private void SetRestartHint(bool show)
     {
-        RestartHint.Visibility = ApplyButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        RestartHint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ================= Buttons =================
@@ -477,7 +573,7 @@ public partial class MainWindow : Window
         {
             WindowStyle = WindowStyle.SingleBorderWindow;
             WindowState = _savedState;
-            SidebarColumn.Width = new GridLength(330);
+            SidebarColumn.Width = new GridLength(340);
             Sidebar.Visibility = Visibility.Visible;
             ShowLogRows(_logVisible);
         }
@@ -487,16 +583,16 @@ public partial class MainWindow : Window
     private void SetLogVisible(bool visible)
     {
         _logVisible = visible;
-        LogToggleButton.Content = visible ? "Hide log (Ctrl+L)" : "Show log (Ctrl+L)";
+        LogToggleLabel.Text = visible ? "Hide log" : "Show log";
         if (!_cleanView) ShowLogRows(visible);
     }
 
     private void ShowLogRows(bool visible)
     {
         if (!visible && LogRow.Height.Value > 0) _savedLogHeight = LogRow.Height;
-        LogRow.MinHeight = visible ? 60 : 0;
+        LogRow.MinHeight = visible ? 80 : 0;
         LogRow.Height = visible ? _savedLogHeight : new GridLength(0);
-        SplitterRow.Height = new GridLength(visible ? 5 : 0);
+        SplitterRow.Height = new GridLength(visible ? 4 : 0);
         LogPanel.Visibility = Splitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -519,6 +615,10 @@ public partial class MainWindow : Window
                 break;
             case Key.L when Keyboard.Modifiers == ModifierKeys.Control:
                 SetLogVisible(!_logVisible);
+                e.Handled = true;
+                break;
+            case Key.M when Keyboard.Modifiers == ModifierKeys.Control:
+                ToggleMute();
                 e.Handled = true;
                 break;
         }
