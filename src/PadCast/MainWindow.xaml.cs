@@ -115,7 +115,7 @@ public partial class MainWindow : Window
             (_, _) => HideToast(), Dispatcher) { IsEnabled = false };
         _stats.Updated += UpdateStatsText;
         _recording.Saved += OnRecordingSaved;
-        _recording.Changed += () => { UpdateRecordingUi(); UpdateTray(); };
+        _recording.Changed += () => { UpdateRecordingUi(); UpdateStatusUi(); };
 
         _runner.OutputLine += line => _pendingLines.Enqueue(line);
         _runner.Exited += code => Dispatcher.BeginInvoke(() => OnReceiverExited(code));
@@ -849,7 +849,11 @@ public partial class MainWindow : Window
         menu.Items.Add(shot);
         menu.Items.Add(new Separator());
         menu.Items.Add(TrayItem("Show PadCast", "\uE737", ShowFromTray));
-        menu.Items.Add(TrayItem("Settings", "\uE713", () => { ShowFromTray(); OpenSettings("General"); }));
+        menu.Items.Add(TrayItem("Settings", "\uE713", () =>
+        {
+            ShowFromTray();
+            if (OpenDialog() is { } open) open.Activate(); else OpenSettings("General");
+        }));
         menu.Items.Add(new Separator());
         menu.Items.Add(TrayItem("Quit PadCast", "\uE7E8", Quit));
         return menu;
@@ -887,8 +891,12 @@ public partial class MainWindow : Window
     private void Quit()
     {
         _quitting = true;
+        // A dialog still open would keep its ShowDialog loop running under a closed window.
+        foreach (var w in OwnedWindows.OfType<Window>().ToList()) w.Close();
         Close();
     }
+
+    private Window? OpenDialog() => OwnedWindows.OfType<SettingsWindow>().FirstOrDefault();
 
     // ================= Who can connect =================
 
