@@ -351,14 +351,13 @@ public partial class SettingsWindow : Window
         var rows = s.AllowedDevices
             .Select(d => new DeviceRow(d.Id, Label(d), Detail(d, "Allowed"), "Remove", $"Remove {Label(d)}", "\uE73E", good))
             .Concat(s.BlockedDevices
-                .Select(d => new DeviceRow(d.Id, Label(d), Detail(d, "Blocked"), "Unblock", $"Unblock {Label(d)}", "\uE8F8", danger)))
+                .Select(d => new DeviceRow(d.Id, Label(d), Detail(d, "Blocked"), "Unblock", $"Unblock {Label(d)}", "\uE733", danger)))
             .ToList();
         DeviceList.ItemsSource = rows;
         NoDevicesText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         static string Label(KnownDevice d) => d.Name.Length > 0 ? d.Name : "Unnamed device";
-        static string Detail(KnownDevice d, string state) =>
-            string.Join(", ", new[] { state, d.Model, d.Id }.Where(x => !string.IsNullOrEmpty(x)));
+        static string Detail(KnownDevice d, string state) => $"{state}. Device ID {d.Id}";
     }
 
     private void DeviceForget_Click(object sender, RoutedEventArgs e)

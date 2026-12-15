@@ -660,8 +660,8 @@ public partial class MainWindow : Window
         if (_notNow.Contains(device.Id) || _askingAbout?.Id == device.Id) return;
         _askingAbout = device;
         DevicePromptTitle.Text = $"{name} wants to connect";
-        DevicePromptText.Text = $"{(device.Model.Length > 0 ? device.Model + ". " : "")}Only allow devices you know. " +
-                                "Anyone on your network can try to connect.";
+        DevicePromptText.Text = "Only allow it if you know this device. Anyone on your network can try to connect.";
+        DevicePrompt.ToolTip = $"{device.Model} {device.Id}".Trim();
         DevicePromptButtons.Visibility = Visibility.Visible;
         DevicePrompt.Visibility = Visibility.Visible;
         if (!IsActive) Native.Flash(new WindowInteropHelper(this).Handle);
