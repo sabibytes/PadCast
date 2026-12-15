@@ -3,6 +3,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon). Its namespaces aren't imported everywhere, to avoid clashes with WPF. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Lets the project build on Linux/macOS CI too; it still only runs on Windows. -->
@@ -10,13 +12,17 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\PadCast.ico</ApplicationIcon>
     <AssemblyTitle>PadCast – AirPlay receiver for Windows</AssemblyTitle>
-    <Version>0.4.1</Version>
+    <Version>0.5.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <!-- "What's new" notes and their images, shown once after an update (see whats-new/README.md). -->
     <EmbeddedResource Include="..\..\whats-new\**\*.md;..\..\whats-new\**\*.png;..\..\whats-new\**\*.jpg;..\..\whats-new\**\*.gif"
                       Exclude="..\..\whats-new\README.md"
                       LogicalName="whats-new/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\PadCast.ico;Assets\logo-96.png;Assets\logo-32.png" />

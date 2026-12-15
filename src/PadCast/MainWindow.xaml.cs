@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -37,6 +38,9 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _tickTimer;
     private readonly DispatcherTimer _toastTimer;
     private readonly StreamStats _stats = new();
+    private readonly RecordingTracker _recording = new();
+    private DateTime _diskCheckedAt;
+    private bool _diskWarned;
     private readonly Version _version;
     private readonly bool _isUpgrade;
     private readonly Dictionary<Ellipse, string> _badges;
@@ -47,6 +51,9 @@ public partial class MainWindow : Window
     private static readonly string MetadataFile = System.IO.Path.Combine(NowPlayingDir, "song.txt");
 
     private PopOutWindow? _popOut;
+    private TrayIcon? _tray;
+    private bool _quitting;
+    private bool _toldAboutTray;
     private ReceiverState _lastState = ReceiverState.Stopped;
     private DateTime? _mirroringSince;
     private NowPlaying _nowPlaying = new(null, null, null);
@@ -103,10 +110,12 @@ public partial class MainWindow : Window
             (_, _) => ApplyVolume(), Dispatcher) { IsEnabled = false };
 
         _tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background,
-            (_, _) => { PollNowPlaying(); UpdateStatsText(); }, Dispatcher) { IsEnabled = false };
+            (_, _) => { PollNowPlaying(); UpdateStatsText(); UpdateRecordingUi(); ProbeNetwork(); }, Dispatcher) { IsEnabled = false };
         _toastTimer = new DispatcherTimer(TimeSpan.FromSeconds(6), DispatcherPriority.Background,
             (_, _) => HideToast(), Dispatcher) { IsEnabled = false };
         _stats.Updated += UpdateStatsText;
+        _recording.Saved += OnRecordingSaved;
+        _recording.Changed += () => { UpdateRecordingUi(); UpdateTray(); };
 
         _runner.OutputLine += line => _pendingLines.Enqueue(line);
         _runner.Exited += code => Dispatcher.BeginInvoke(() => OnReceiverExited(code));
@@ -136,14 +145,24 @@ public partial class MainWindow : Window
         _hotkeys.Bind(HotkeyAction.ToggleLog, () => SetLogVisible(!_logVisible));
         _hotkeys.BindFixed(new Hotkey(HotkeyModifiers.None, "Escape"), () => SetCleanView(false), () => _cleanView);
 
-        Closing += (_, _) =>
+        Closing += (_, e) =>
         {
+            // "Close to tray": keep running so the iPad can still connect. Quit from the tray menu.
+            if (!_quitting && _tray != null && _settings.CloseToTray && !App.ScreenshotMode)
+            {
+                e.Cancel = true;
+                HideToTray();
+                return;
+            }
             _closing = true;
             _popOut?.Close();
             ReadFromUi();
             if (!App.ScreenshotMode) TrySaveSettings();
             _runner.Stop();
         };
+        Closed += (_, _) => _tray?.Dispose();
+        // Signing out or shutting down must really quit, not hide.
+        Application.Current.SessionEnding += (_, _) => _quitting = true;
     }
 
     private void OnLoaded()
@@ -161,6 +180,13 @@ public partial class MainWindow : Window
             Log("! uxplay.exe not found. Download the full PadCast release, or run setup\\Install-UxPlay.ps1.");
 
         if (App.ScreenshotMode) return;
+        UpdateTray();
+        ProbeNetwork(force: true);
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged +=
+            (_, _) => Dispatcher.BeginInvoke(() => ProbeNetwork(force: true));
+        Activated += (_, _) => ProbeNetwork();
+        // Started with Windows and set to live in the tray: stay out of the way.
+        if (App.Autostarted && _tray != null && _settings.CloseToTray) Hide();
         if (_settings.StartWithWindows) Autostart.Repair();
         TrySaveSettings();
 
@@ -252,6 +278,7 @@ public partial class MainWindow : Window
         _popOut?.Video.Release();
         _runner.Stop();
         FlushLog();
+        _recording.Finish();
         Log("Receiver stopped.");
         _status.OnProcessExited();
         _activeSettings = null;
@@ -263,6 +290,7 @@ public partial class MainWindow : Window
     {
         if (exitCode == null) return; // we stopped it ourselves
         FlushLog();
+        _recording.Finish();
         _windowTimer.IsEnabled = false;
         _volumeTimer.IsEnabled = false;
         _tickTimer.IsEnabled = false;
@@ -504,10 +532,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowToast(string text, bool success)
+    private void ShowToast(string text, bool success, string? path = null)
     {
         ToastText.Text = text;
-        ToastButton.Tag = success ? _lastScreenshot : null;
+        ToastButton.Tag = success ? path ?? _lastScreenshot : null;
         ToastButton.Visibility = Visibility.Visible;
         ((TextBlock)((StackPanel)ToastButton.Content).Children[0]).Text = success ? "\uE73E" : "\uE7BA";
         ((TextBlock)((StackPanel)ToastButton.Content).Children[0]).Foreground =
@@ -524,9 +552,131 @@ public partial class MainWindow : Window
 
     private void Toast_Click(object sender, RoutedEventArgs e)
     {
-        if (ToastButton.Tag is string path && File.Exists(path))
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        if (ToastButton.Tag is string path) ShowInExplorer(path);
         HideToast();
+    }
+
+    // ================= Recording =================
+
+    private void UpdateRecordingUi()
+    {
+        if (_recording.CurrentFile is not { } file || _recording.StartedAt is not { } start)
+        {
+            if (RecordingPill.Visibility == Visibility.Visible)
+            {
+                RecordingDot.BeginAnimation(OpacityProperty, null);
+                RecordingPill.Visibility = Visibility.Collapsed;
+            }
+            return;
+        }
+        if (RecordingPill.Visibility != Visibility.Visible)
+        {
+            RecordingPill.Visibility = Visibility.Visible;
+            _diskWarned = false;
+            RecordingDot.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.25, TimeSpan.FromSeconds(0.9))
+            {
+                AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase(),
+            });
+        }
+        long size = 0;
+        try { size = new FileInfo(file).Length; } catch (Exception) { /* not created yet */ }
+        RecordingText.Text = $"{RecordingTracker.FormatDuration(DateTime.Now - start)}   {RecordingTracker.FormatSize(size)}";
+        RecordingPill.ToolTip = $"Recording to {file}\nClick to show it. Stops when the iPad disconnects or the receiver stops.";
+        CheckDiskSpace(file);
+    }
+
+    /// <summary>Warns once per file when the disk is nearly full (UxPlay just stops writing then).</summary>
+    private void CheckDiskSpace(string file)
+    {
+        if (_diskWarned || DateTime.Now - _diskCheckedAt < TimeSpan.FromSeconds(20)) return;
+        _diskCheckedAt = DateTime.Now;
+        try
+        {
+            var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(file))!);
+            if (drive.AvailableFreeSpace > 2L << 30) return;
+            _diskWarned = true;
+            var left = RecordingTracker.FormatSize(drive.AvailableFreeSpace);
+            Log($"! Only {left} free on {drive.Name}. The recording stops when the disk is full.");
+            ShowToast($"Only {left} left on {drive.Name.TrimEnd('\\')}. The recording stops when it's full.", success: false);
+        }
+        catch (Exception) { /* network drive or gone: nothing to check */ }
+    }
+
+    private void OnRecordingSaved(string file, DateTime start)
+    {
+        long size = 0;
+        try { size = new FileInfo(file).Length; } catch (Exception) { }
+        var length = RecordingTracker.FormatDuration(DateTime.Now - start);
+        if (size < 16 * 1024)
+        {
+            Log($"Recording {Path.GetFileName(file)} is empty (the iPad sent no video).");
+            return;
+        }
+        Log($"Recording saved: {file} ({length}, {RecordingTracker.FormatSize(size)})");
+        ShowToast($"Recording saved, {length}. Click to show it.", success: true, path: file);
+    }
+
+    private void RecordingPill_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recording.CurrentFile is { } f) ShowInExplorer(f);
+    }
+
+    private static void ShowInExplorer(string path)
+    {
+        if (File.Exists(path))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        else if (Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+    }
+
+    // ================= Network check =================
+
+    private LinkInfo? _link;
+    private DateTime _linkCheckedAt;
+    private bool _probing;
+
+    /// <summary>Reads the PC's link in the background, at most every 15 s or when the network changes.</summary>
+    private void ProbeNetwork(bool force = false)
+    {
+        if (App.ScreenshotMode || _probing) return;
+        if (!force && DateTime.Now - _linkCheckedAt < TimeSpan.FromSeconds(15)) return;
+        _probing = true;
+        _linkCheckedAt = DateTime.Now;
+        Task.Run(NetworkProbe.Probe).ContinueWith(t =>
+        {
+            _probing = false;
+            if (t.IsCompletedSuccessfully) _link = t.Result;
+            UpdateConnectionUi();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void UpdateConnectionUi()
+    {
+        if (_link == null)
+        {
+            ConnectionRow.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var preset = (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex);
+        var a = NetworkAdvice.Assess(_link, preset, _settings.CustomHeight);
+        ConnectionRow.Visibility = Visibility.Visible;
+        ConnectionText.Text = a.Summary;
+        ConnectionAdvice.Text = a.Advice ?? "";
+        ConnectionAdvice.Visibility = a.Advice == null ? Visibility.Collapsed : Visibility.Visible;
+        ConnectionDot.Fill = (Brush)FindResource(a.Rating switch
+        {
+            LinkRating.Good => "Good",
+            LinkRating.Fair => "Warn",
+            _ => "Danger",
+        });
+        var rating = a.Rating switch
+        {
+            LinkRating.Good => "Good for this quality",
+            LinkRating.Fair => "Okay for this quality",
+            _ => "Likely to stutter at this quality",
+        };
+        ConnectionRow.ToolTip = $"{rating}.\nThis checks the PC's side only. The iPad's Wi-Fi matters just as much.";
+        AutomationProperties.SetHelpText(ConnectionRow, $"{a.Summary}. {rating}. {a.Advice}");
     }
 
     // ================= Live stats =================
@@ -646,6 +796,98 @@ public partial class MainWindow : Window
         UpdateStatusUi();
     }
 
+    // ================= Tray =================
+
+    /// <summary>Creates, updates or removes the tray icon to match the settings and the receiver state.</summary>
+    private void UpdateTray()
+    {
+        if (App.ScreenshotMode) return;
+        if (!_settings.TrayIcon)
+        {
+            _tray?.Dispose();
+            _tray = null;
+            return;
+        }
+        if (_tray == null)
+        {
+            _tray = new TrayIcon { MenuFactory = BuildTrayMenu };
+            _tray.ShowRequested += ShowFromTray;
+        }
+        var state = _status.State;
+        var recording = _recording.CurrentFile != null;
+        var tip = state switch
+        {
+            ReceiverState.Stopped => "PadCast: receiver is off",
+            ReceiverState.Starting => "PadCast: starting",
+            ReceiverState.Waiting => "PadCast: waiting for your iPad",
+            ReceiverState.Connected => $"PadCast: {ClientLabel} is connecting",
+            _ => $"PadCast: mirroring {ClientLabel}" + (recording ? ", recording" : ""),
+        };
+        Color? dot = state switch
+        {
+            ReceiverState.Stopped => null,
+            _ when recording => Color.FromRgb(0xFF, 0x5C, 0x6C),
+            ReceiverState.Mirroring => Color.FromRgb(0x3D, 0xDC, 0x97),
+            ReceiverState.Waiting => Color.FromRgb(0x63, 0x66, 0xFF),
+            _ => Color.FromRgb(0xF5, 0xB8, 0x3D),
+        };
+        _tray.SetState(tip, dot);
+    }
+
+    private ContextMenu BuildTrayMenu()
+    {
+        var running = _runner.IsRunning;
+        var menu = new ContextMenu();
+        menu.Items.Add(TrayItem(running ? "Stop receiver" : "Start receiver", running ? "\uE71A" : "\uE768",
+            ToggleReceiver, KeyName(HotkeyAction.StartStop)));
+        menu.Items.Add(TrayItem(_popOut != null ? "Put video back" : "Pop out video", "\uE8A7",
+            TogglePopOut, KeyName(HotkeyAction.PopOut)));
+        var shot = TrayItem("Take screenshot", "\uE722", TakeScreenshot, KeyName(HotkeyAction.Screenshot));
+        shot.IsEnabled = _status.State == ReceiverState.Mirroring;
+        menu.Items.Add(shot);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(TrayItem("Show PadCast", "\uE737", ShowFromTray));
+        menu.Items.Add(TrayItem("Settings", "\uE713", () => { ShowFromTray(); OpenSettings("General"); }));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(TrayItem("Quit PadCast", "\uE7E8", Quit));
+        return menu;
+    }
+
+    private MenuItem TrayItem(string header, string glyph, Action action, string keys = "")
+    {
+        var item = new MenuItem
+        {
+            Header = header,
+            InputGestureText = keys,
+            Icon = new TextBlock { Text = glyph, Style = (Style)FindResource("Icon"), FontSize = 13 },
+        };
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    private void HideToTray()
+    {
+        Hide();
+        if (_toldAboutTray) return;
+        _toldAboutTray = true;
+        _tray?.ShowMessage("PadCast is still running",
+            _runner.IsRunning ? "Your iPad can still connect. Quit from this icon's menu."
+                              : "Open it again or quit from this icon's menu.");
+    }
+
+    private void ShowFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void Quit()
+    {
+        _quitting = true;
+        Close();
+    }
+
     // ================= Who can connect =================
 
     private void OnDeviceRefused(KnownDevice device)
@@ -656,15 +898,22 @@ public partial class MainWindow : Window
             Log($"! {name} tried to connect without a device ID and was refused.");
             return;
         }
-        Log($"{name} ({device.Model}, {device.Id}) tried to connect. It isn't allowed yet.");
+        Log($"{name} ({DeviceModels.Name(device.Model) ?? device.Model}, {device.Id}) tried to connect. It isn't allowed yet.");
         if (_notNow.Contains(device.Id) || _askingAbout?.Id == device.Id) return;
         _askingAbout = device;
         DevicePromptTitle.Text = $"{name} wants to connect";
-        DevicePromptText.Text = "Only allow it if you know this device. Anyone on your network can try to connect.";
+        var model = DeviceModels.Name(device.Model);
+        DevicePromptText.Text = (model != null && model != device.Name ? model + ". " : "") +
+                                "Only allow it if you know this device. Anyone on your network can try to connect.";
         DevicePrompt.ToolTip = $"{device.Model} {device.Id}".Trim();
         DevicePromptButtons.Visibility = Visibility.Visible;
         DevicePrompt.Visibility = Visibility.Visible;
-        if (!IsActive) Native.Flash(new WindowInteropHelper(this).Handle);
+        if (IsActive && IsVisible) return;
+        // Not looking at PadCast: a Windows notification (from the tray icon) and a flashing taskbar button.
+        // Allowing happens in PadCast itself, where you see which device it is.
+        _tray?.ShowMessage($"{name} wants to connect",
+            (model ?? "A device") + " is asking to mirror to this PC. Click to allow or block it.", ShowFromTray);
+        if (IsVisible) Native.Flash(new WindowInteropHelper(this).Handle);
     }
 
     private void DeviceAllow_Click(object sender, RoutedEventArgs e)
@@ -818,6 +1067,13 @@ public partial class MainWindow : Window
     /// <summary>For CI screenshots: fakes a receiver state so every screen can be checked without an iPad.</summary>
     public void ApplyDemo(string state)
     {
+        _link = state switch
+        {
+            "mirroring" => new LinkInfo(LinkKind.Ethernet, 1000),
+            "waiting" => new LinkInfo(LinkKind.WiFi, 286, 2.437, 62),
+            _ => new LinkInfo(LinkKind.WiFi, 1201, 5.5, 88),
+        };
+        UpdateConnectionUi();
         if (state == "log")
         {
             Log("> uxplay.exe -n PadCast -nh -s 1920x1080@60 -fps 60 -vsync no");
@@ -855,6 +1111,9 @@ public partial class MainWindow : Window
         _status.ProcessLine("h265 vps size 24");
         _stats.ProcessLine("<plist version=\"1.0\"><dict><key>FPS</key><real>60</real></dict></plist>");
         _mirroringSince = DateTime.Now.AddMinutes(-12).AddSeconds(-34);
+        _recording.ProcessLine(@"Started recording to: C:\Users\Max\Videos\PadCast\PadCast_2026-12-15_18-20-04.1.H265.AAC.mp4",
+            DateTime.Now.AddMinutes(-12).AddSeconds(-30));
+        RecordingText.Text = "12:30   1.4 GB";
         // Stand in for the iPad's picture.
         StageGrid.Children.Add(new Border
         {
@@ -882,6 +1141,7 @@ public partial class MainWindow : Window
             Owner = this,
             CheckForUpdatesNow = () => CheckForUpdatesAsync(manual: true),
             Log = Log,
+            CopyDiagnostics = CopyDiagnosticsAsync,
         };
         dlg.ShowWhatsNew = () => ShowWhatsNew(dlg);
         _hotkeys.Suspended = true;
@@ -907,6 +1167,7 @@ public partial class MainWindow : Window
         _popOut?.UpdatePin();
 
         LoadToUi();
+        UpdateTray();
         CheckRestartNeeded();
         TrySaveSettings();
         UpdateStatusUi();
@@ -946,6 +1207,9 @@ public partial class MainWindow : Window
     }
 
     // ================= Status UI =================
+
+    /// <summary>"Max's iPad", or the model name when the device didn't send a name.</summary>
+    private string ClientLabel => DeviceModels.Describe(_status.ClientName, _status.ClientModel);
 
     private void UpdateStatusUi()
     {
@@ -1009,9 +1273,9 @@ public partial class MainWindow : Window
             ReceiverState.Stopped => ("Receiver is off", "Start it to connect your iPad."),
             ReceiverState.Starting => ("Starting…", "Getting the receiver ready."),
             ReceiverState.Waiting => ("Waiting for your iPad", $"Visible as {name}"),
-            ReceiverState.Connected when music => (_status.ClientName ?? "iPad", "Playing music"),
-            ReceiverState.Connected => ("Connecting…", _status.ClientName ?? "iPad"),
-            ReceiverState.Mirroring => (_status.ClientName ?? "iPad", $"Mirroring in {_status.Codec}{recording}"),
+            ReceiverState.Connected when music => (ClientLabel, "Playing music"),
+            ReceiverState.Connected => ("Connecting…", ClientLabel),
+            ReceiverState.Mirroring => (ClientLabel, $"Mirroring in {_status.Codec}{recording}"),
             _ => (state.ToString(), ""),
         };
 
@@ -1029,7 +1293,7 @@ public partial class MainWindow : Window
             ReceiverState.Stopped => ("Your iPad, on this screen", "Start the receiver, then on your iPad:"),
             ReceiverState.Starting => ("Starting…", ""),
             ReceiverState.Waiting => ("Connect from your iPad", ""),
-            ReceiverState.Connected => ($"{_status.ClientName} is connecting…", ""),
+            ReceiverState.Connected => ($"{ClientLabel} is connecting…", ""),
             ReceiverState.Mirroring when s.ObsRtpOutput => ("Sending video to OBS",
                 $"UDP port {s.ObsRtpPort}. Audio plays here." + (s.RecordToMp4 ? " Recording to MP4." : "")),
             ReceiverState.Mirroring when !s.EmbedVideo => ("Mirroring in a separate window",
@@ -1039,11 +1303,13 @@ public partial class MainWindow : Window
         };
 
         PlaceholderText.Visibility = PlaceholderText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StatusText.ToolTip = state is ReceiverState.Connected or ReceiverState.Mirroring
+            ? DeviceModels.Name(_status.ClientModel) : null;
         Title = state == ReceiverState.Mirroring
-            ? $"PadCast – {_status.ClientName}" + (s.RecordToMp4 ? " (recording)" : "")
+            ? $"PadCast – {ClientLabel}" + (s.RecordToMp4 ? " (recording)" : "")
             : "PadCast";
         _popOut?.SetHeader(
-            state == ReceiverState.Mirroring ? _status.ClientName ?? "iPad" : "PadCast",
+            state == ReceiverState.Mirroring ? ClientLabel : "PadCast",
             state switch
             {
                 ReceiverState.Stopped => "The receiver is stopped.",
@@ -1053,6 +1319,7 @@ public partial class MainWindow : Window
             });
 
         UpdateVideoVisibility();
+        UpdateTray();
     }
 
     // ================= Volume =================
@@ -1115,6 +1382,7 @@ public partial class MainWindow : Window
         {
             if (line.Length == 0) continue;
             if (_activeSettings?.ShowStreamStats == true && _stats.ProcessLine(line)) continue;
+            _recording.ProcessLine(line, DateTime.Now);
             var isError = _status.ProcessLine(line);
             AddLogLine($"{stamp}  {(isError ? "! " : "")}{line}", scroll: false);
         }
@@ -1135,6 +1403,27 @@ public partial class MainWindow : Window
 
     private void CopyLog_Click(object sender, RoutedEventArgs e) =>
         Clipboard.SetText(string.Join(Environment.NewLine, LogList.Items.Cast<string>()));
+
+    private void CopyDiagnostics_Click(object sender, RoutedEventArgs e) => _ = CopyDiagnosticsAsync();
+
+    /// <summary>Puts a bug-report summary on the clipboard. Returns false if the clipboard was busy.</summary>
+    private async Task<bool> CopyDiagnosticsAsync()
+    {
+        var text = await DiagnosticsReport.BuildAsync(_settings, _version,
+            UxPlayLocator.Find(_settings.UxPlayPath.Trim(), AppContext.BaseDirectory),
+            _status.State.ToString(), _link, LogList.Items.Cast<string>().ToList(), _status.ClientName);
+        try
+        {
+            Clipboard.SetText(text);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ShowToast("Couldn't copy. Another app is using the clipboard, try again.", success: false);
+            return false;
+        }
+        ShowToast("Diagnostics copied. PIN, device IDs, names and addresses are left out.", success: true);
+        return true;
+    }
 
     private void ClearLog_Click(object sender, RoutedEventArgs e) => LogList.Items.Clear();
 
@@ -1193,6 +1482,7 @@ public partial class MainWindow : Window
         QualityHint.Text = preset == QualityPreset.Custom
             ? $"{_settings.CustomWidth} × {_settings.CustomHeight}, {_settings.CustomFps} fps. Change it in Settings > Video."
             : SettingsWindow.QualityDescription(preset);
+        if (ConnectionRow != null) UpdateConnectionUi();
     }
 
     private void UpdateRecordHint()

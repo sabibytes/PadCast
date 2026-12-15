@@ -79,6 +79,12 @@ internal static class Native
     }
 
     /// <summary>Visible top-level windows owned by a process, skipping console windows.</summary>
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool DestroyIcon(IntPtr hIcon);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct FLASHWINFO
     {

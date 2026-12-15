@@ -91,6 +91,26 @@
               </DockPanel>
             </Border>
 
+            <TextBlock Text="Notification area" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="TrayCheck" Style="{StaticResource Toggle}" Click="Tray_Click" AutomationProperties.Name="Show PadCast in the notification area"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Show PadCast in the notification area" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="An icon next to the clock shows the receiver state. Right-click it for quick actions." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="CloseToTrayCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Keep running when I close the window"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Keep running when I close the window" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Your iPad can still connect. Quit from the icon's menu." Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
             <TextBlock Text="Updates" Style="{StaticResource SectionTitle}"/>
             <Border Style="{StaticResource Row}">
               <DockPanel>
@@ -489,6 +509,26 @@
               <Button Click="WhatsNew_Click" Margin="0,0,8,8" Content="What's new"/>
               <Button Click="GitHub_Click" Margin="0,0,8,8" Content="GitHub"/>
             </WrapPanel>
+            <TextBlock Text="Something not working?" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <Button x:Name="CopyDiagnosticsButton" Style="{StaticResource RowControl}" Click="CopyDiagnostics_Click">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="CopyDiagnosticsIcon" Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="13" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="CopyDiagnosticsLabel" Text="Copy diagnostics"/>
+                  </StackPanel>
+                </Button>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Report a problem" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Style="{StaticResource Hint}">
+                    Copy the diagnostics, then paste them into a
+                    <Hyperlink Click="NewIssue_Click" Foreground="{StaticResource Accent}">new issue on GitHub</Hyperlink>.
+                    Your PIN, device IDs, names and addresses are left out.
+                  </TextBlock>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
             <TextBlock Text="Support PadCast" Style="{StaticResource SectionTitle}"/>
             <Border Style="{StaticResource Row}">
               <DockPanel>

@@ -209,6 +209,18 @@
               <ComboBoxItem Content="Custom"/>
             </ComboBox>
             <TextBlock x:Name="QualityHint" Style="{StaticResource Hint}" Margin="2,6,0,0"/>
+            <Grid x:Name="ConnectionRow" Margin="2,10,0,0" Visibility="Collapsed" Background="Transparent"
+                  AutomationProperties.Name="Network">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <Ellipse x:Name="ConnectionDot" Width="7" Height="7" Margin="1,6,9,0" VerticalAlignment="Top"/>
+              <StackPanel Grid.Column="1">
+                <TextBlock x:Name="ConnectionText" FontSize="12" Foreground="{StaticResource Text}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="ConnectionAdvice" Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+              </StackPanel>
+            </Grid>
 
             <CheckBox x:Name="RecordCheck" Content="Record to MP4" Click="Setting_Changed" Margin="2,16,0,0"/>
             <TextBlock x:Name="RecordHint" Style="{StaticResource Hint}" Margin="2,0,0,0"
@@ -252,6 +264,29 @@
             </Button>
           </StackPanel>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- While UxPlay writes an MP4: time and size; click to show the file -->
+            <Button x:Name="RecordingPill" Visibility="Collapsed" Click="RecordingPill_Click" Cursor="Hand"
+                    Margin="-6,0,12,0" AutomationProperties.Name="Recording, show the file">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border x:Name="Bd" Background="{StaticResource DangerSoft}" CornerRadius="11" Padding="10,3,12,3">
+                    <ContentPresenter VerticalAlignment="Center"/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Setter TargetName="Bd" Property="Background" Value="#4A2531"/>
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="RecordingDot" Width="8" Height="8" Fill="{StaticResource Danger}" Margin="0,0,8,0"
+                         VerticalAlignment="Center"/>
+                <TextBlock Text="REC" FontWeight="SemiBold" Foreground="{StaticResource Danger}" Margin="0,0,8,0"/>
+                <TextBlock x:Name="RecordingText" Foreground="{StaticResource Text}"
+                           Typography.NumeralAlignment="Tabular"/>
+              </StackPanel>
+            </Button>
             <TextBlock x:Name="StatsText" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
                        Typography.NumeralAlignment="Tabular"/>
             <Button x:Name="ToastButton" Style="{StaticResource GhostButton}" Visibility="Collapsed" Padding="6,3"
@@ -364,6 +399,10 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="16,6,8,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button Style="{StaticResource GhostButton}" Click="CopyDiagnostics_Click"
+                      ToolTip="Copy diagnostics for a bug report (nothing personal)">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="12"/>
+              </Button>
               <Button Style="{StaticResource GhostButton}" Click="CopyLog_Click" ToolTip="Copy the log">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="12"/>
               </Button>

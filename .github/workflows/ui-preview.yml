@@ -4,7 +4,7 @@ name: UI preview
 
 on:
   push:
-    branches: ['design/**', 'security/**']
+    branches: ['design/**', 'security/**', 'feature/**']
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
           $pages = @(
             @('main', 'main', ''), @('waiting', 'main', 'waiting'), @('mirroring', 'main', 'mirroring'),
             @('music', 'main', 'music'), @('log', 'main', 'log'),
-            @('settings', 'settings', ''), @('settings-video', 'settings:video', ''),
+            @('settings', 'settings', ''), @('settings-general', 'settings:general', ''), @('settings-video', 'settings:video', ''),
             @('settings-shortcuts', 'settings:shortcuts', ''), @('settings-about', 'settings:about', ''),
             @('whatsnew', 'whatsnew', ''), @('popout', 'popout', 'mirroring'),
             @('request', 'main', 'request'), @('settings-connection', 'settings:connection', 'devices')

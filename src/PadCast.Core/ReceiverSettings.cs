@@ -124,6 +124,12 @@ public sealed class ReceiverSettings
 
     public string ScreenshotFolder { get; set; } = "";
 
+    /// <summary>Show an icon in the notification area (tray) with a quick menu.</summary>
+    public bool TrayIcon { get; set; } = true;
+
+    /// <summary>Closing the window keeps PadCast running in the tray, so the iPad can still connect.</summary>
+    public bool CloseToTray { get; set; }
+
     /// <summary>Show the UxPlay log under the video. Hidden unless the user opens it.</summary>
     public bool ShowLog { get; set; }
 
@@ -177,6 +183,8 @@ public sealed class ReceiverSettings
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions));
     }
+
+    public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
     public ReceiverSettings Clone() =>
         JsonSerializer.Deserialize<ReceiverSettings>(JsonSerializer.Serialize(this, JsonOptions), JsonOptions)!;

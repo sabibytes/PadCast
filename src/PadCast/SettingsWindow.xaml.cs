@@ -33,6 +33,9 @@ public partial class SettingsWindow : Window
         AutostartCheck.IsChecked = s.StartWithWindows;
         StartReceiverCheck.IsChecked = s.StartReceiverOnLaunch;
         UpdatesCheck.IsChecked = s.CheckForUpdates;
+        TrayCheck.IsChecked = s.TrayIcon;
+        CloseToTrayCheck.IsChecked = s.CloseToTray;
+        Tray_Click(null, null);
         VersionLine.Text = $"You have PadCast {version.ToString(3)}";
         AboutVersion.Text = $"Version {version.ToString(3)}";
 
@@ -357,7 +360,8 @@ public partial class SettingsWindow : Window
         NoDevicesText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         static string Label(KnownDevice d) => d.Name.Length > 0 ? d.Name : "Unnamed device";
-        static string Detail(KnownDevice d, string state) => $"{state}. Device ID {d.Id}";
+        static string Detail(KnownDevice d, string state) =>
+            DeviceModels.Name(d.Model) is { } model ? $"{state}. {model}" : $"{state}. Device ID {d.Id}";
     }
 
     private void DeviceForget_Click(object sender, RoutedEventArgs e)
@@ -377,12 +381,45 @@ public partial class SettingsWindow : Window
         AskDevicesHint.Foreground = (System.Windows.Media.Brush)FindResource(on ? "Muted" : "Warn");
     }
 
+    // Without the icon there is nothing to quit from, so "keep running" needs it.
+    private void Tray_Click(object? sender, RoutedEventArgs? e)
+    {
+        CloseToTrayCheck.IsEnabled = TrayCheck.IsChecked == true;
+        if (!CloseToTrayCheck.IsEnabled) CloseToTrayCheck.IsChecked = false;
+    }
+
+    public Func<Task<bool>>? CopyDiagnostics { get; set; }
+
+    private async void CopyDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        if (CopyDiagnostics == null) return;
+        CopyDiagnosticsButton.IsEnabled = false;
+        try
+        {
+            if (!await CopyDiagnostics()) return;
+            CopyDiagnosticsIcon.Text = "\uE73E";
+            CopyDiagnosticsLabel.Text = "Copied";
+            await Task.Delay(2500);
+            CopyDiagnosticsIcon.Text = "\uE8C8";
+            CopyDiagnosticsLabel.Text = "Copy diagnostics";
+        }
+        finally
+        {
+            CopyDiagnosticsButton.IsEnabled = true;
+        }
+    }
+
+    private void NewIssue_Click(object sender, RoutedEventArgs e) =>
+        WhatsNew.OpenUrl("https://github.com/" + AppUpdate.Repo + "/issues/new");
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var s = Result;
         s.StartWithWindows = AutostartCheck.IsChecked == true;
         s.StartReceiverOnLaunch = StartReceiverCheck.IsChecked == true;
         s.CheckForUpdates = UpdatesCheck.IsChecked == true;
+        s.TrayIcon = TrayCheck.IsChecked == true;
+        s.CloseToTray = s.TrayIcon && CloseToTrayCheck.IsChecked == true;
 
         s.DeviceName = DeviceNameBox.Text.Trim();
         s.HideHostName = HideHostCheck.IsChecked == true;

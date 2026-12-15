@@ -37,7 +37,7 @@
 | 📺 **Up to native resolution** | 1080p, 1440p or the full 2732×2048 of an iPad Air 13", at up to 60 fps (H.264 or HEVC) |
 | ⚡ **Low-latency mode** | Never drops frames, good for gaming and live demos |
 | 🔊 **Audio included** | iPad sound plays on your PC, with its own volume slider and mute |
-| 🔴 **Recording** | Saves every session as MP4, straight from the iPad's stream with no re-encoding |
+| 🔴 **Recording** | Saves every session as MP4, straight from the iPad's stream with no re-encoding. A live timer and file size show while it records |
 | 🎥 **Made for OBS** | Clean borderless view for window capture, or send video directly into OBS |
 | 🪟 **Pop-out window** | Put the video in its own small window, pin it on top, pop it back in with one click |
 | 📸 **Screenshots** | One click or shortcut saves a PNG of the video and copies it to the clipboard |
@@ -45,7 +45,10 @@
 | 🎵 **Music mode** | Shows song, artist and cover art when the iPad plays music to your PC |
 | 🔄 **Rotate & flip** | Turn or mirror the picture |
 | 🔌 **Wired option** | Use a USB-C Ethernet adapter on the iPad for the most stable stream |
-| 🔒 **Only your devices** | A new iPad or iPhone has to be allowed before it can mirror to your PC |
+| 🔒 **Only your devices** | A new iPad or iPhone has to be allowed before it can mirror to your PC, with a Windows notification when one asks |
+| 🏷️ **Real device names** | Shows "iPad Air 13-inch (M3)" instead of "iPad15,5" |
+| 📶 **Network check** | Tells you if your PC's Wi-Fi or cable is good enough for the quality you picked |
+| 🔔 **Lives in the tray** | Icon next to the clock with the receiver state and quick actions. Can keep running when you close the window |
 | 📦 **Nothing to install** | Unzip and run. Everything it needs is included |
 
 ## 🚀 Get started
@@ -89,6 +92,8 @@ The sidebar only holds what you use while mirroring: start/stop, volume, quality
 |---|---|
 | Start PadCast with Windows | Off |
 | Start the receiver when PadCast opens | Off |
+| Show PadCast in the notification area | On |
+| Keep running when the window is closed | Off |
 | Tell me about new versions (checks GitHub once a day, **never updates by itself**) | On |
 | Connect / disconnect sound | On |
 | Live stats above the video | Off |
@@ -110,7 +115,9 @@ AirPlay treats these as requests. The iPad has the final say on resolution, fram
 
 ## 🎥 Recording & streaming
 
-**Record:** turn on *Record every session to MP4*. Files land in `Videos\PadCast` as `PadCast_<date>_<time>.<n>.<format>.mp4`, at the exact quality the iPad sent.
+**Record:** turn on *Record to MP4* in the sidebar. Files land in `Videos\PadCast` as `PadCast_<date>_<time>.<n>.<format>.mp4`, at the exact quality the iPad sent. While it records, a red **REC** pill above the video shows the time and file size; click it to open the folder. When a recording ends, PadCast tells you and shows the file.
+
+Recording runs for the whole session. It can't be paused: UxPlay decides about recording when it starts, so turning it on or off takes effect at the next start.
 
 **OBS, the easy way:** add a *Window Capture* of PadCast and press <kbd>F11</kbd>.
 
@@ -147,6 +154,18 @@ AirPlay can't run over the USB cable, but it runs fine over Ethernet. Plug a **U
 - Use *Advanced → Allow through Windows Firewall* in PadCast.
 - Make sure the PC's network is set to **Private**, not Public.
 - iPad and PC must be on the same network. Guest Wi-Fi often has "client isolation", which blocks devices from seeing each other.
+</details>
+
+<details>
+<summary><b>The picture stutters</b></summary>
+
+Look at the line under *Quality* in the sidebar: it rates your PC's connection for the quality you picked. 2.4 GHz Wi-Fi and a weak signal are the usual causes. An Ethernet cable on the PC helps most, then 5 GHz Wi-Fi, then a lower quality. The check can't see the iPad's Wi-Fi, which matters just as much.
+</details>
+
+<details>
+<summary><b>Reporting a bug</b></summary>
+
+Open *Settings → About → Copy diagnostics* (or the diagnostics button in the log) and paste the result into a [new issue](https://github.com/sabibytes/PadCast/issues/new). It contains versions, network type, settings and the recent log, with your PIN, device IDs, names and addresses taken out.
 </details>
 
 <details>
