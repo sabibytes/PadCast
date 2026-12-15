@@ -128,7 +128,11 @@ public static class UpdateInstall
 
     /// <summary>The app's own files are all there.</summary>
     public static bool IsComplete(string dir) =>
-        File.Exists(Path.Combine(dir, ExeName)) && File.Exists(Path.Combine(dir, "uxplay", "uxplay.exe"));
+        File.Exists(Path.Combine(dir, ExeName)) && File.Exists(UxPlayExe(dir));
+
+    /// <summary>Where the release zip puts uxplay.exe (the same place <see cref="UxPlayLocator"/> looks first).</summary>
+    public static string UxPlayExe(string appDir) =>
+        Path.Combine(appDir, UxPlayEnvironment.BundleFolder, "bin", "uxplay.exe");
 
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 

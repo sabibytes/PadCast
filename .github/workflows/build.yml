@@ -117,6 +117,10 @@ jobs:
           $commit = (Get-Content "$env:RUNNER_TEMP/uxplay-bundle/licenses/uxplay-commit.txt").Trim()
           (Get-Content ci/THIRD-PARTY-NOTICES.txt -Raw).Replace('{UXPLAY_COMMIT}', $commit) |
             Set-Content "$dir/THIRD-PARTY-NOTICES.txt" -NoNewline
+          # The in-app updater only installs a zip with this layout (UpdateInstall.IsComplete).
+          foreach ($f in 'PadCast.exe', 'uxplay/bin/uxplay.exe') {
+            if (-not (Test-Path "$dir/$f")) { throw "The zip would be missing $f" }
+          }
           $name = "PadCast-${{ steps.version.outputs.version }}-win-x64.zip"
           Compress-Archive -Path $dir -DestinationPath "$env:RUNNER_TEMP/$name" -CompressionLevel Optimal
           "path=$env:RUNNER_TEMP/$name" >> $env:GITHUB_OUTPUT

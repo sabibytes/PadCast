@@ -68,13 +68,13 @@ public class UpdateInstallTests : IDisposable
     {
         Write(Install, "PadCast.exe", "old exe");
         Write(Install, "README.txt", "old readme");
-        Write(Install, @"uxplay/uxplay.exe", "old uxplay");
+        Write(Install, @"uxplay/bin/uxplay.exe", "old uxplay");
         Write(Install, @"uxplay/old-only.dll", "gone after update");
         Write(Install, "my notes.txt", "the user's own file");
         Write(New, "PadCast.exe", "new exe");
         Write(New, "README.txt", "new readme");
         Write(New, "NEW.txt", "new file");
-        Write(New, @"uxplay/uxplay.exe", "new uxplay");
+        Write(New, @"uxplay/bin/uxplay.exe", "new uxplay");
     }
 
     public void Dispose()
@@ -98,14 +98,14 @@ public class UpdateInstallTests : IDisposable
         Assert.Equal("new exe", Read("PadCast.exe"));
         Assert.Equal("new readme", Read("README.txt"));
         Assert.Equal("new file", Read("NEW.txt"));
-        Assert.Equal("new uxplay", Read("uxplay/uxplay.exe"));
+        Assert.Equal("new uxplay", Read("uxplay/bin/uxplay.exe"));
         Assert.False(File.Exists(Path.Combine(Install, "uxplay/old-only.dll")));
         Assert.Equal("the user's own file", Read("my notes.txt"));
         Assert.Equal("old exe", File.ReadAllText(Path.Combine(Backup, "PadCast.exe")));
 
         UpdateInstall.CleanUp(Install);
         Assert.Empty(Directory.GetDirectories(Install).Where(d => Path.GetFileName(d).StartsWith('.')));
-        Assert.Equal("new uxplay", Read("uxplay/uxplay.exe"));
+        Assert.Equal("new uxplay", Read("uxplay/bin/uxplay.exe"));
     }
 
     [Fact]
@@ -116,11 +116,11 @@ public class UpdateInstallTests : IDisposable
         Assert.ThrowsAny<IOException>(() => UpdateInstall.Swap(New, Install, Backup));
         Assert.Equal("old exe", Read("PadCast.exe"));
         Assert.Equal("old readme", Read("README.txt"));
-        Assert.Equal("old uxplay", Read("uxplay/uxplay.exe"));
+        Assert.Equal("old uxplay", Read("uxplay/bin/uxplay.exe"));
         Assert.True(File.Exists(Path.Combine(Install, "uxplay/old-only.dll")));
         Assert.False(File.Exists(Path.Combine(Install, "NEW.txt")));
         // The download is still complete, so a second try can work.
-        Assert.True(File.Exists(Path.Combine(New, "uxplay/uxplay.exe")));
+        Assert.True(File.Exists(Path.Combine(New, "uxplay/bin/uxplay.exe")));
 
         Directory.Delete(Backup, true);
         UpdateInstall.Swap(New, Install, Backup);
@@ -150,7 +150,7 @@ public class UpdateInstallTests : IDisposable
     public void KeepsOldFilesWhileTheAppIsIncomplete()
     {
         Directory.CreateDirectory(Backup);
-        File.Delete(Path.Combine(Install, "uxplay/uxplay.exe"));
+        File.Delete(Path.Combine(Install, "uxplay/bin/uxplay.exe"));
         UpdateInstall.CleanUp(Install);
         Assert.True(Directory.Exists(Backup));
         Assert.False(Directory.Exists(UpdateInstall.StagingDir(Install, new Version(0, 6, 0))));

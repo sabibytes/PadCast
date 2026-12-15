@@ -32,7 +32,7 @@ public static class UpdateInstaller
         release.Package != null &&
         string.Equals(Path.GetFileName(Environment.ProcessPath), UpdateInstall.ExeName, StringComparison.OrdinalIgnoreCase) &&
         !File.Exists(Path.Combine(InstallDir, "PadCast.dll")) &&
-        File.Exists(Path.Combine(InstallDir, "uxplay", "uxplay.exe"));
+        UpdateInstall.IsComplete(InstallDir);
 
     /// <summary>Downloads and unpacks the update. Returns the new PadCast.exe, ready for <see cref="Launch"/>.</summary>
     public static async Task<string> PrepareAsync(ReleaseInfo release, IProgress<UpdateProgress> progress, CancellationToken ct)
@@ -78,7 +78,7 @@ public static class UpdateInstaller
             File.Delete(zip);
 
             var exe = Path.Combine(files, "PadCast", UpdateInstall.ExeName);
-            if (!File.Exists(exe) || !File.Exists(Path.Combine(files, "PadCast", "uxplay", "uxplay.exe")))
+            if (!File.Exists(exe) || !UpdateInstall.IsComplete(Path.Combine(files, "PadCast")))
                 throw new UpdateException("The download is incomplete. Nothing was changed.");
             var fileVersion = AppUpdate.ParseVersion(FileVersionInfo.GetVersionInfo(exe).ProductVersion);
             if (fileVersion != release.Version)

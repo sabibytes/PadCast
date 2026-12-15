@@ -54,14 +54,14 @@ jobs:
           dotnet publish src/PadCast/PadCast.csproj -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=9.9.9 -o new | Out-Null
           $install = Join-Path $env:RUNNER_TEMP 'install'
-          New-Item -ItemType Directory -Force "$install\uxplay" | Out-Null
+          New-Item -ItemType Directory -Force "$install\uxplay\bin" | Out-Null
           Copy-Item out/PadCast.exe "$install\PadCast.exe"   # stands in for the old version
-          Set-Content "$install\uxplay\uxplay.exe" 'old uxplay'
+          Set-Content "$install\uxplay\bin\uxplay.exe" 'old uxplay'
           Set-Content "$install\my notes.txt" 'mine'
           $stage = "$install\.update-9.9.9\files\PadCast"
-          New-Item -ItemType Directory -Force "$stage\uxplay" | Out-Null
+          New-Item -ItemType Directory -Force "$stage\uxplay\bin" | Out-Null
           Copy-Item new/PadCast.exe $stage
-          Set-Content "$stage\uxplay\uxplay.exe" 'new uxplay'
+          Set-Content "$stage\uxplay\bin\uxplay.exe" 'new uxplay'
           Set-Content "$stage\README.txt" 'new readme'
 
           $apply = Start-Process "$stage\PadCast.exe" -ArgumentList '--apply-update', "`"$install`"", '999999' -PassThru
@@ -72,7 +72,7 @@ jobs:
 
           $fail = @()
           if ((Get-Item "$install\PadCast.exe").VersionInfo.ProductVersion -notlike '9.9.9*') { $fail += 'PadCast.exe not replaced' }
-          if ((Get-Content "$install\uxplay\uxplay.exe") -ne 'new uxplay') { $fail += 'uxplay not replaced' }
+          if ((Get-Content "$install\uxplay\bin\uxplay.exe") -ne 'new uxplay') { $fail += 'uxplay not replaced' }
           if ((Get-Content "$install\README.txt" -ErrorAction SilentlyContinue) -ne 'new readme') { $fail += 'new file missing' }
           if ((Get-Content "$install\my notes.txt") -ne 'mine') { $fail += 'user file touched' }
           if (Get-ChildItem -Force -Directory $install | Where-Object Name -like '.*') { $fail += 'leftovers not cleaned up' }
