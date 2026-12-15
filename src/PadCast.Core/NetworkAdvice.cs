@@ -80,10 +80,10 @@ public static class NetworkAdvice
             // when the iPad is on Wi-Fi too. So the link should be about four times the stream.
             if (link.SpeedMbps > 0 && link.SpeedMbps < need * 2)
                 return new(LinkRating.Poor, summary,
-                    $"The Wi-Fi link is slow ({FormatSpeed(link.SpeedMbps)}). Use Ethernet or 5 GHz Wi-Fi." + lower);
+                    $"The Wi-Fi link is slow ({FormatSpeed(link.SpeedMbps)}). Use Ethernet or 5\u00A0GHz Wi-Fi." + lower);
             if (link.BandGHz is < 3)
                 return new(preset == QualityPreset.Standard ? LinkRating.Fair : LinkRating.Poor, summary,
-                    "2.4 GHz is often crowded and can stutter. Use 5 GHz Wi-Fi or an Ethernet cable.");
+                    "2.4\u00A0GHz is often crowded and can stutter. Use 5\u00A0GHz Wi-Fi or an Ethernet cable.");
             if (link.SignalPercent is < 70 || (link.SpeedMbps > 0 && link.SpeedMbps < need * 4))
                 return new(LinkRating.Fair, summary,
                     "Should work. If the picture stutters, an Ethernet cable helps most.");

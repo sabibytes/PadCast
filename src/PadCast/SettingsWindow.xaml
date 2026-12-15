@@ -77,7 +77,7 @@
                 <CheckBox x:Name="AutostartCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Start with Windows"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Start with Windows" Style="{StaticResource RowTitle}"/>
-                  <TextBlock Text="Opens minimized to the taskbar when you sign in." Style="{StaticResource Hint}"/>
+                  <TextBlock Text="Opens minimized when you sign in, or in the notification area if PadCast keeps running there." Style="{StaticResource Hint}"/>
                 </StackPanel>
               </DockPanel>
             </Border>

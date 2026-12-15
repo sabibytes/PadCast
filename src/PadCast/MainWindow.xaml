@@ -399,9 +399,9 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="16,6,8,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-              <Button Style="{StaticResource GhostButton}" Click="CopyDiagnostics_Click"
-                      ToolTip="Copy diagnostics for a bug report (nothing personal)">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="12"/>
+              <Button Style="{StaticResource GhostButton}" Click="CopyDiagnostics_Click" Margin="0,0,6,0"
+                      ToolTip="For a bug report. Your PIN, device IDs, names and addresses are left out.">
+                <TextBlock Text="Copy diagnostics" FontSize="12"/>
               </Button>
               <Button Style="{StaticResource GhostButton}" Click="CopyLog_Click" ToolTip="Copy the log">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="12"/>

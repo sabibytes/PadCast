@@ -43,7 +43,7 @@ public class NetworkAdviceTests
         Assert.Equal(LinkRating.Poor, NetworkAdvice.Assess(link, QualityPreset.High).Rating);
         var std = NetworkAdvice.Assess(link, QualityPreset.Standard);
         Assert.Equal(LinkRating.Fair, std.Rating);
-        Assert.Contains("5 GHz", std.Advice);
+        Assert.Contains("5\u00A0GHz", std.Advice);
     }
 
     [Fact]

@@ -660,7 +660,9 @@ public partial class MainWindow : Window
         var preset = (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex);
         var a = NetworkAdvice.Assess(_link, preset, _settings.CustomHeight);
         ConnectionRow.Visibility = Visibility.Visible;
-        ConnectionText.Text = a.Summary;
+        ConnectionText.Inlines.Clear();
+        ConnectionText.Inlines.Add(new System.Windows.Documents.Run("This PC  ") { Foreground = (Brush)FindResource("Muted") });
+        ConnectionText.Inlines.Add(new System.Windows.Documents.Run(a.Summary));
         ConnectionAdvice.Text = a.Advice ?? "";
         ConnectionAdvice.Visibility = a.Advice == null ? Visibility.Collapsed : Visibility.Visible;
         ConnectionDot.Fill = (Brush)FindResource(a.Rating switch
@@ -1101,7 +1103,8 @@ public partial class MainWindow : Window
             _status.ProcessLine("client connections have been restricted to those with listed deviceID,");
             return;
         }
-        _status.ProcessLine("connection request from Demo's iPad (iPad15,5) with deviceID = 00:00:00:00:00:00");
+        DeviceAccess.Allow(_settings, new KnownDevice { Id = "4A:1F:9C:20:B3:7E", Name = "Max's iPad", Model = "iPad15,5" });
+        _status.ProcessLine("connection request from Max's iPad (iPad15,5) with deviceID = 4A:1F:9C:20:B3:7E");
         if (state == "music")
         {
             _nowPlaying = new NowPlaying("Weightless", "Marconi Union", "Ambient Transmissions");
@@ -1114,6 +1117,8 @@ public partial class MainWindow : Window
         _recording.ProcessLine(@"Started recording to: C:\Users\Max\Videos\PadCast\PadCast_2026-12-15_18-20-04.1.H265.AAC.mp4",
             DateTime.Now.AddMinutes(-12).AddSeconds(-30));
         RecordingText.Text = "12:30   1.4 GB";
+        RecordCheck.IsChecked = true;
+        UpdateRecordHint();
         // Stand in for the iPad's picture.
         StageGrid.Children.Add(new Border
         {
