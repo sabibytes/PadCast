@@ -27,7 +27,6 @@ public partial class App : Application
         // Started by the old version to finish an update: no main window, just swap the files.
         if (Core.UpdateInstall.ParseApplyArguments(e.Args) is { } apply)
         {
-            StartupUri = null;
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             base.OnStartup(e);
             FinishUpdate(apply.InstallDir, apply.ProcessId);
@@ -72,14 +71,22 @@ public partial class App : Application
                 timer.Start();
             }
         }
+
+        new MainWindow().Show();
     }
 
     private async void FinishUpdate(string installDir, int oldProcessId)
     {
-        var window = new UpdatingWindow();
-        window.Show();
+        // The window only tells the user what's happening; the update doesn't depend on it.
+        Window? window = null;
+        try
+        {
+            window = new UpdatingWindow();
+            window.Show();
+        }
+        catch (Exception) { window = null; }
         var error = await Services.UpdateInstaller.ApplyAsync(installDir, oldProcessId);
-        window.Close();
+        window?.Close();
         if (error != null)
         {
             MessageBox.Show(
