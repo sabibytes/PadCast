@@ -5,7 +5,7 @@
 .DESCRIPTION
     1. Installs MSYS2 to C:\msys64 if it isn't there yet.
     2. Installs the compiler, GStreamer and its plugins with pacman (UCRT64 environment).
-    3. Downloads UxPlay from GitHub, applies a one-line patch so its log reaches PadCast live,
+    3. Downloads UxPlay from GitHub, applies the PadCast patch (live log, device list and rotation),
        builds it and installs uxplay.exe to C:\msys64\ucrt64\bin.
     4. Optionally adds a Windows Firewall rule (asks for admin rights).
 
@@ -91,13 +91,15 @@ Invoke-Msys2 "pacman -S --needed --noconfirm $packages" 'Package install'
 
 # ---------------------------------------------------------------- 3. UxPlay
 Step "Building UxPlay ($UxPlayRef)"
+$patchFile = Join-Path $PSScriptRoot '..\ci\padcast-uxplay.patch'
+$patchPath = if (Test-Path $patchFile) { (& $bash -lc "cygpath -u '$((Resolve-Path $patchFile).Path)'").Trim() } else { '' }
 $build = @"
 set -e
 mkdir -p ~/src
 cd ~/src
 if [ -d UxPlay/.git ]; then
     cd UxPlay
-    git checkout -- uxplay.cpp
+    git checkout -- .
     git fetch --depth 1 origin '$UxPlayRef'
     git checkout -q FETCH_HEAD
 else
@@ -105,24 +107,12 @@ else
     cd UxPlay
 fi
 
-# PadCast patch: make stdout unbuffered so status lines reach the GUI immediately.
-if ! grep -q 'PadCast: unbuffered' uxplay.cpp; then
-    sed -i 's|^    std::vector<char> server_hw_addr;`$|&\n    setvbuf(stdout, NULL, _IONBF, 0); /* PadCast: unbuffered output so the GUI sees log lines live */|' uxplay.cpp
-fi
-if grep -q 'PadCast: unbuffered' uxplay.cpp; then
-    echo 'Applied the PadCast log patch.'
+# PadCast's changes (ci/padcast-uxplay.patch): live log, refuse clients without a device ID,
+# allow devices and rotate the picture without restarting.
+if [ -f '$patchPath' ] && git apply --whitespace=nowarn '$patchPath'; then
+    echo 'Applied the PadCast patch.'
 else
-    echo 'WARNING: could not apply the log patch (UxPlay changed). PadCast still works, but its status may lag.'
-fi
-
-# PadCast patch: with -restrict, a client that sends no deviceID is refused too (UxPlay lets it in).
-sed -i 's|^    if (restrict_clients \&\& deviceid) {`$|    if (restrict_clients) { /* PadCast: no deviceID, no entry */|' uxplay.cpp
-sed -i 's|^        \*admit = check_client(deviceid);`$|        *admit = deviceid != NULL \&\& check_client(deviceid);|' uxplay.cpp
-sed -i 's|^                 deviceid);`$|                 deviceid ? deviceid : "(no DeviceID)");|' uxplay.cpp
-if grep -q 'PadCast: no deviceID, no entry' uxplay.cpp; then
-    echo 'Applied the PadCast access patch.'
-else
-    echo 'WARNING: could not apply the access patch (UxPlay changed).'
+    echo 'WARNING: could not apply the PadCast patch (UxPlay changed). PadCast still works, but allowing a device or rotating restarts the receiver.'
 fi
 
 rm -rf build

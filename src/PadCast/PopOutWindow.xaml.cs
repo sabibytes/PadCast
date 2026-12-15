@@ -28,6 +28,31 @@ public partial class PopOutWindow : Window
         UpdatePin();
     }
 
+    /// <summary>Gives the video area the picture's shape (width / height), keeping the window on its screen.</summary>
+    public void FitTo(double aspect)
+    {
+        if (WindowState != WindowState.Normal || !IsVisible || Video.ActualWidth < 1 || Video.ActualHeight < 1) return;
+        var chromeW = ActualWidth - Video.ActualWidth;
+        var chromeH = ActualHeight - Video.ActualHeight;
+        var area = MainWindow.WorkAreaInDips(this);
+        var h = Math.Min(Video.ActualHeight, area.Height - 16 - chromeH);
+        var w = h * aspect;
+        if (w > area.Width - 16 - chromeW)
+        {
+            w = area.Width - 16 - chromeW;
+            h = w / aspect;
+        }
+        var newW = Math.Max(MinWidth, Math.Round(chromeW + w));
+        var newH = Math.Max(MinHeight, Math.Round(chromeH + h));
+        if (Math.Abs(newW - ActualWidth) < 4 && Math.Abs(newH - ActualHeight) < 4) return;
+        var left = Left + (ActualWidth - newW) / 2;
+        var top = Top + (ActualHeight - newH) / 2;
+        Width = newW;
+        Height = newH;
+        Left = Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - newW));
+        Top = Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - newH));
+    }
+
     public void SetVideoVisible(bool visible)
     {
         Video.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;

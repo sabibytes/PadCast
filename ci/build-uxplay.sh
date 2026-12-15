@@ -6,6 +6,7 @@ set -euo pipefail
 
 ref="$1"
 src="$2"
+patch_file="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/padcast-uxplay.patch"
 
 rm -rf "$src"
 git init -q "$src"
@@ -16,18 +17,13 @@ git checkout -q FETCH_HEAD
 git rev-parse HEAD > uxplay-commit.txt
 echo "UxPlay commit: $(cat uxplay-commit.txt)"
 
-# PadCast patch: unbuffered stdout, so status lines reach the GUI immediately.
-sed -i 's|^    std::vector<char> server_hw_addr;$|&\n    setvbuf(stdout, NULL, _IONBF, 0); /* PadCast: unbuffered output so the GUI sees log lines live */|' uxplay.cpp
-if ! grep -q 'PadCast: unbuffered' uxplay.cpp; then
-    echo "ERROR: the PadCast log patch no longer applies to this UxPlay version." >&2
-    exit 1
-fi
-# PadCast patch: with -restrict, a client that sends no deviceID is refused too (UxPlay lets it in).
-sed -i 's|^    if (restrict_clients \&\& deviceid) {$|    if (restrict_clients) { /* PadCast: no deviceID, no entry */|' uxplay.cpp
-sed -i 's|^        \*admit = check_client(deviceid);$|        *admit = deviceid != NULL \&\& check_client(deviceid);|' uxplay.cpp
-sed -i 's|^                 deviceid);$|                 deviceid ? deviceid : "(no DeviceID)");|' uxplay.cpp
-if ! grep -q 'PadCast: no deviceID, no entry' uxplay.cpp || ! grep -q 'deviceid != NULL && check_client' uxplay.cpp; then
-    echo "ERROR: the PadCast access patch no longer applies to this UxPlay version." >&2
+# PadCast's changes to UxPlay (see the patch for details):
+# - unbuffered output, so status lines reach PadCast immediately
+# - with -restrict, a client that sends no deviceID is refused too
+# - allowed/blocked devices re-read from a file on every request (no restart to allow a device)
+# - picture orientation that can change while mirroring (no reconnect to rotate or flip)
+if ! git apply --whitespace=nowarn "$patch_file"; then
+    echo "ERROR: the PadCast patch no longer applies to this UxPlay version. Update ci/padcast-uxplay.patch." >&2
     exit 1
 fi
 git diff > padcast.patch

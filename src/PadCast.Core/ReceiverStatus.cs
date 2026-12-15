@@ -25,6 +25,17 @@ public sealed partial class ReceiverStatus
     public ReceiverState State { get; private set; } = ReceiverState.Stopped;
     public string? ClientName { get; private set; }
     public string? ClientModel { get; private set; }
+
+    /// <summary>Size of the picture the device sends, once mirroring has started.</summary>
+    public int VideoWidth { get; private set; }
+    public int VideoHeight { get; private set; }
+    public event Action? VideoSizeChanged;
+
+    /// <summary>Another receiver on the network uses the same name (reported by PadCast's UxPlay).</summary>
+    public event Action<string>? NameClash;
+
+    /// <summary>The running UxPlay is PadCast's patched build: device lists and orientation change live.</summary>
+    public bool LiveControls { get; private set; }
     public string? Codec { get; private set; }
     /// <summary>deviceID of the connected client (from its connection request).</summary>
     public string? ClientId { get; private set; }
@@ -47,6 +58,8 @@ public sealed partial class ReceiverStatus
     {
         _openSockets.Clear();
         ClientName = ClientModel = ClientId = Codec = null;
+        VideoWidth = VideoHeight = 0;
+        LiveControls = false;
         Set(ReceiverState.Starting);
     }
 
@@ -54,12 +67,48 @@ public sealed partial class ReceiverStatus
     {
         _openSockets.Clear();
         ClientName = ClientModel = ClientId = Codec = null;
+        VideoWidth = VideoHeight = 0;
+        LiveControls = false;
         Set(ReceiverState.Stopped);
     }
 
     /// <summary>Feeds one line of UxPlay output. Returns true if the line is an error.</summary>
     public bool ProcessLine(string line)
     {
+        if (line.Contains(LiveControl.Marker, StringComparison.Ordinal))
+        {
+            LiveControls = true;
+            return false;
+        }
+
+        var clash = NameClashRegex().Match(line);
+        if (clash.Success)
+        {
+            NameClash?.Invoke(clash.Groups["name"].Value);
+            return false;
+        }
+
+        // Always printed when video starts or its size changes (e.g. an iPhone turning).
+        var g = GeometryRegex().Match(line);
+        if (g.Success)
+        {
+            var w = int.Parse(g.Groups["w"].Value);
+            var h = int.Parse(g.Groups["h"].Value);
+            if (w > 0 && h > 0 && (w != VideoWidth || h != VideoHeight))
+            {
+                VideoWidth = w;
+                VideoHeight = h;
+                VideoSizeChanged?.Invoke();
+            }
+            StartMirroring(g.Groups["codec"].Value == "h265" ? "HEVC" : "H.264");
+            return false;
+        }
+        if (line.Contains("Begin streaming to GStreamer video pipeline", StringComparison.Ordinal))
+        {
+            if (State == ReceiverState.Connected) StartMirroring(Codec ?? "H.264");
+            return false;
+        }
+
         if (line.Contains("Initialized server socket", StringComparison.Ordinal))
         {
             if (State == ReceiverState.Starting) Set(ReceiverState.Waiting);
@@ -144,6 +193,7 @@ public sealed partial class ReceiverStatus
     {
         _openSockets.Clear();
         ClientName = ClientModel = ClientId = Codec = null;
+        VideoWidth = VideoHeight = 0;
         Set(ReceiverState.Waiting, force: true);
     }
 
@@ -166,6 +216,12 @@ public sealed partial class ReceiverStatus
 
     [GeneratedRegex(@"connection request from (?<name>.*) \((?<model>[^()]*)\) with deviceID = (?<id>\S*)")]
     private static partial Regex ClientRequestRegex();
+
+    [GeneratedRegex(@"codec is (?<codec>h26[45]): geometry is .*\(w,h\)=\((?<w>\d+),(?<h>\d+)\)\s*$")]
+    private static partial Regex GeometryRegex();
+
+    [GeneratedRegex("^PadCast: another receiver on the network is also called \"(?<name>.*)\"$")]
+    private static partial Regex NameClashRegex();
 
     [GeneratedRegex(@"Accepted IPv[46] client on socket (?<sock>\d+)")]
     private static partial Regex AcceptedRegex();

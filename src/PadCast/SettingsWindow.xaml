@@ -128,7 +128,11 @@
                         Click="CheckNow_Click"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock x:Name="VersionLine" Style="{StaticResource RowTitle}"/>
-                  <TextBlock x:Name="UpdateResult" Style="{StaticResource Hint}" Text="Not checked yet"/>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="UpdateIcon" Style="{StaticResource Icon}" FontSize="11" Margin="0,2,6,0"
+                               VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <TextBlock x:Name="UpdateResult" Style="{StaticResource Hint}" Text="Not checked yet"/>
+                  </StackPanel>
                 </StackPanel>
               </DockPanel>
             </Border>
@@ -182,7 +186,7 @@
                          AutomationProperties.Name="Name on the iPad"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Name on the iPad" Style="{StaticResource RowTitle}"/>
-                  <TextBlock Text="Shown in Screen Mirroring." Style="{StaticResource Hint}"/>
+                  <TextBlock Text="Shown in Screen Mirroring. Every PC needs its own name." Style="{StaticResource Hint}"/>
                 </StackPanel>
               </DockPanel>
             </Border>
@@ -308,6 +312,16 @@
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Show the video inside PadCast" Style="{StaticResource RowTitle}"/>
                   <TextBlock Text="Turn off to get a separate video window. Alt+Enter makes it fullscreen."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="FitWindowCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Fit the window to the picture"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Fit the window to the picture" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="Resizes the window when an iPhone or a turned iPad sends a different shape, so there are no black bars."
                              Style="{StaticResource Hint}"/>
                 </StackPanel>
               </DockPanel>

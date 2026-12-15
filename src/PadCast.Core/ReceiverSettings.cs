@@ -133,6 +133,9 @@ public sealed class ReceiverSettings
     /// <summary>Show the UxPlay log under the video. Hidden unless the user opens it.</summary>
     public bool ShowLog { get; set; }
 
+    /// <summary>Set once PadCast has given this PC its own receiver name (instead of plain "PadCast").</summary>
+    public bool UniqueNameChecked { get; set; }
+
     /// <summary>Last version whose "What's new" the user has seen.</summary>
     public string LastSeenVersion { get; set; } = "";
 
@@ -147,6 +150,9 @@ public sealed class ReceiverSettings
 
     /// <summary>Embed the UxPlay video window inside the PadCast window.</summary>
     public bool EmbedVideo { get; set; } = true;
+
+    /// <summary>Resize the window to the picture's shape (iPhone upright, iPad turned) instead of black bars.</summary>
+    public bool FitWindowToVideo { get; set; } = true;
 
     /// <summary>uxplay.exe path PadCast last offered (or added) a firewall rule for, so it asks only once.</summary>
     public string FirewallPromptedFor { get; set; } = "";

@@ -16,3 +16,8 @@ public static class UpdateChecker
         return AppUpdate.ParseRelease(json);
     }
 }
+
+public enum UpdateOutcome { UpToDate, Available, Failed }
+
+/// <summary>What "Check now" found. <paramref name="Url"/> is the release page when there is something new.</summary>
+public sealed record UpdateCheckResult(UpdateOutcome Outcome, string Text, string? Url = null);

@@ -22,7 +22,8 @@ public sealed class UxPlayRunner : IDisposable
 
     public int? ProcessId => IsRunning ? _process!.Id : null;
 
-    public void Start(string exePath, IReadOnlyList<string> arguments)
+    public void Start(string exePath, IReadOnlyList<string> arguments,
+        IReadOnlyDictionary<string, string>? extraEnvironment = null)
     {
         if (IsRunning) throw new InvalidOperationException("UxPlay is already running.");
 
@@ -49,6 +50,9 @@ public sealed class UxPlayRunner : IDisposable
             if (value == null) psi.Environment.Remove(name);
             else psi.Environment[name] = value;
         }
+
+        if (extraEnvironment != null)
+            foreach (var (name, value) in extraEnvironment) psi.Environment[name] = value;
 
         var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         process.OutputDataReceived += (_, e) => { if (e.Data != null) OutputLine?.Invoke(e.Data); };

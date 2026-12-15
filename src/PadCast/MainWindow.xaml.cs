@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     private static readonly string MetadataFile = System.IO.Path.Combine(NowPlayingDir, "song.txt");
 
     private PopOutWindow? _popOut;
+    private string? _renamedTo;
     private TrayIcon? _tray;
     private bool _quitting;
     private bool _toldAboutTray;
@@ -96,6 +97,17 @@ public partial class MainWindow : Window
             _settings.SeenBadges.AddRange(_badges.Values);
         }
 
+        // Every PC needs its own name: two receivers called "PadCast" confuse iPads (see ReceiverName).
+        if (!_settings.UniqueNameChecked && !App.ScreenshotMode)
+        {
+            _settings.UniqueNameChecked = true;
+            if (_settings.DeviceName.Trim() == ReceiverName.OldDefault)
+            {
+                _settings.DeviceName = ReceiverName.Suggest(Native.UserDisplayName(), Environment.UserName, Environment.MachineName);
+                _renamedTo = _settings.DeviceName;
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(_settings.RecordingFolder))
             _settings.RecordingFolder = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "PadCast");
@@ -120,8 +132,11 @@ public partial class MainWindow : Window
         _runner.OutputLine += line => _pendingLines.Enqueue(line);
         _runner.Exited += code => Dispatcher.BeginInvoke(() => OnReceiverExited(code));
         _status.Changed += UpdateStatusUi;
+        _status.NameClash += name => Dispatcher.BeginInvoke(() => ShowNameClash(name));
+        _status.VideoSizeChanged += () => Dispatcher.BeginInvoke(FitToVideo, DispatcherPriority.Background);
         // Predict UxPlay's decision with the settings the receiver was started with.
-        _status.Admits = id => DeviceAccess.Admits(_activeSettings ?? _settings, id);
+        // Predicts UxPlay's answer: the live list with PadCast's UxPlay, the start-up list otherwise.
+        _status.Admits = id => DeviceAccess.Admits(_status.LiveControls ? _settings : _activeSettings ?? _settings, id);
         _status.DeviceRefused += OnDeviceRefused;
 
         if (App.Autostarted) WindowState = WindowState.Minimized;
@@ -181,6 +196,11 @@ public partial class MainWindow : Window
 
         if (App.ScreenshotMode) return;
         UpdateTray();
+        if (_renamedTo != null)
+        {
+            TrySaveSettings();
+            Log($"This PC now shows up as \"{_renamedTo}\" on iPads, so it can't be mixed up with another PC running PadCast. Change it in Settings > Connection.");
+        }
         ProbeNetwork(force: true);
         System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged +=
             (_, _) => Dispatcher.BeginInvoke(() => ProbeNetwork(force: true));
@@ -252,7 +272,12 @@ public partial class MainWindow : Window
         _status.OnProcessStarted();
         try
         {
-            _runner.Start(exe, args);
+            WriteLiveFiles();
+            _runner.Start(exe, args, new Dictionary<string, string>
+            {
+                [LiveControl.AccessVariable] = AccessFile,
+                [LiveControl.ControlVariable] = ControlFile,
+            });
         }
         catch (Exception ex)
         {
@@ -443,6 +468,7 @@ public partial class MainWindow : Window
         w.Show();
         UpdateVideoVisibility();
         UpdatePopOutUi();
+        Dispatcher.BeginInvoke(FitToVideo, DispatcherPriority.Loaded);
     }
 
     private void OnPopOutClosing(PopOutWindow w)
@@ -464,6 +490,7 @@ public partial class MainWindow : Window
         UpdateVideoVisibility();
         UpdatePopOutUi();
         TrySaveSettings();
+        if (!_closing) Dispatcher.BeginInvoke(FitToVideo, DispatcherPriority.Loaded);
         if (!_closing && WindowState != WindowState.Minimized) Activate();
     }
 
@@ -627,6 +654,80 @@ public partial class MainWindow : Window
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
         else if (Path.GetDirectoryName(path) is { } dir && Directory.Exists(dir))
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+    }
+
+    // ================= Receiver name =================
+
+    private void ShowNameClash(string name)
+    {
+        Log($"! Another receiver on your network is also called \"{name}\". iPads can't tell them apart.");
+        NameClashTitle.Text = $"Another PC is also called \"{name}\"";
+        NameClashCard.Visibility = Visibility.Visible;
+        if (!IsActive || !IsVisible)
+            _tray?.ShowMessage("Two receivers with the same name",
+                $"Another PC is also called \"{name}\", so iPads may pick the wrong one. Click to rename this one.",
+                () => { ShowFromTray(); OpenSettings("Connection"); });
+    }
+
+    private void NameClashRename_Click(object sender, RoutedEventArgs e) => OpenSettings("Connection");
+
+    private void NameClashClose_Click(object sender, RoutedEventArgs e) => NameClashCard.Visibility = Visibility.Collapsed;
+
+    // ================= Fit the window to the picture =================
+
+    /// <summary>
+    /// Gives the video area the picture's shape, so an upright iPhone or a turned iPad fills it.
+    /// Keeps the video's height where it fits and the window on its screen; leaves maximized,
+    /// full-screen and popped-out windows alone.
+    /// </summary>
+    private void FitToVideo()
+    {
+        if (!_settings.FitWindowToVideo || App.ScreenshotMode) return;
+        var (vw, vh) = ((double)_status.VideoWidth, (double)_status.VideoHeight);
+        if (vw <= 0 || vh <= 0) return;
+        if (LiveControl.SwapsSides(_settings.Rotation)) (vw, vh) = (vh, vw);
+
+        if (_popOut != null)
+        {
+            _popOut.FitTo(vw / vh);
+            return;
+        }
+        if (WindowState != WindowState.Normal || !IsVisible) return;
+        if (StageGrid.ActualWidth < 1 || StageGrid.ActualHeight < 1) return;
+
+        var chromeW = ActualWidth - StageGrid.ActualWidth;
+        var chromeH = ActualHeight - StageGrid.ActualHeight;
+        var area = WorkAreaInDips(this);
+        var maxW = area.Width - 16 - chromeW;
+        var maxH = area.Height - 16 - chromeH;
+
+        var h = Math.Min(StageGrid.ActualHeight, maxH);
+        var w = h * vw / vh;
+        if (w > maxW)
+        {
+            w = maxW;
+            h = w * vh / vw;
+        }
+        var newW = Math.Max(MinWidth, Math.Round(chromeW + w));
+        var newH = Math.Max(MinHeight, Math.Round(chromeH + h));
+        if (Math.Abs(newW - ActualWidth) < 4 && Math.Abs(newH - ActualHeight) < 4) return;
+
+        // Grow and shrink around the window's centre, then keep it on the screen.
+        var left = Left + (ActualWidth - newW) / 2;
+        var top = Top + (ActualHeight - newH) / 2;
+        Width = newW;
+        Height = newH;
+        Left = Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - newW));
+        Top = Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - newH));
+    }
+
+    /// <summary>The work area (screen minus taskbar) of the monitor a window is on, in WPF units.</summary>
+    internal static Rect WorkAreaInDips(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        var px = System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
+        var dpi = VisualTreeHelper.GetDpi(window);
+        return new Rect(px.Left / dpi.DpiScaleX, px.Top / dpi.DpiScaleY, px.Width / dpi.DpiScaleX, px.Height / dpi.DpiScaleY);
     }
 
     // ================= Network check =================
@@ -933,8 +1034,8 @@ public partial class MainWindow : Window
         TrySaveSettings();
         Log($"Allowed {d.Name} ({d.Id}).");
         _askingAbout = null;
-        // UxPlay reads the list when it starts, so restart it with the new device on it.
-        if (_runner.IsRunning)
+        // PadCast's UxPlay reads the list on every request. Another build only reads it at start.
+        if (_runner.IsRunning && !_status.LiveControls)
         {
             StopReceiver();
             StartReceiver();
@@ -965,28 +1066,28 @@ public partial class MainWindow : Window
     // ================= Updates =================
 
     /// <summary>Asks GitHub for the latest release. Shows the banner if there's a newer one. Never installs.</summary>
-    private async Task<string> CheckForUpdatesAsync(bool manual)
+    private async Task<UpdateCheckResult> CheckForUpdatesAsync(bool manual)
     {
         try
         {
             var latest = await UpdateChecker.GetLatestAsync(_version);
             _settings.LastUpdateCheckUtc = DateTime.UtcNow;
             TrySaveSettings();
-            if (latest == null) return "Couldn't read the latest release.";
+            if (latest == null) return new(UpdateOutcome.Failed, "Couldn't read the latest release.");
             // A manual check also offers a version the user skipped before.
             if (AppUpdate.ShouldOffer(latest, _version, manual ? null : _settings.SkippedVersion))
             {
                 ShowUpdateBanner(latest);
-                return $"PadCast {latest.Version.ToString(3)} is available.";
+                return new(UpdateOutcome.Available, $"PadCast {latest.Version.ToString(3)} is available.", latest.Url);
             }
             return latest.Version > _version
-                ? $"{latest.Version.ToString(3)} is available (skipped)."
-                : $"You're up to date ({_version.ToString(3)}).";
+                ? new(UpdateOutcome.Available, $"PadCast {latest.Version.ToString(3)} is available. You skipped it.", latest.Url)
+                : new(UpdateOutcome.UpToDate, $"You're up to date ({_version.ToString(3)}).");
         }
         catch (Exception ex)
         {
             if (manual) Log("! Update check failed: " + ex.Message);
-            return "Couldn't reach GitHub. Check your internet connection.";
+            return new(UpdateOutcome.Failed, "Couldn't reach GitHub. Check your internet connection.");
         }
     }
 
@@ -1059,6 +1160,9 @@ public partial class MainWindow : Window
             case "settings":
                 var settings = new SettingsWindow(_settings, _version, Capitalize(settingsPage)) { Owner = this };
                 settings.Show();
+                settings.ShowUpdateResult(_demo == "update"
+                    ? new(UpdateOutcome.Available, "PadCast 0.6.0 is available.", AppUpdate.ReleasesPage)
+                    : new(UpdateOutcome.UpToDate, $"You're up to date ({_version.ToString(3)})."));
                 return settings;
             case "whatsnew" when WhatsNew.LoadLatest() is { } latest:
                 var notes = new WhatsNewWindow(latest.Version, latest.Markdown) { Owner = this };
@@ -1075,8 +1179,11 @@ public partial class MainWindow : Window
     private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     /// <summary>For CI screenshots: fakes a receiver state so every screen can be checked without an iPad.</summary>
+    private string? _demo;
+
     public void ApplyDemo(string state)
     {
+        _demo = state;
         _link = state switch
         {
             "mirroring" => new LinkInfo(LinkKind.Ethernet, 1000),
@@ -1091,6 +1198,13 @@ public partial class MainWindow : Window
             AddLogLine("12:00:04  connection request from Demo's iPad (iPad15,5)");
             AddLogLine("12:00:05  ! lost connection with client");
             SetLogVisible(true);
+            return;
+        }
+        if (state == "clash")
+        {
+            _status.OnProcessStarted();
+            _status.ProcessLine("Initialized server socket(s) created");
+            ShowNameClash("PadCast");
             return;
         }
         if (state == "devices")
@@ -1121,7 +1235,7 @@ public partial class MainWindow : Window
             UpdateNowPlayingUi();
             return;
         }
-        _status.ProcessLine("h265 vps size 24");
+        _status.ProcessLine("*** codec is h265: geometry is (w,h)=(2732,2048) (source); (x,y)=(0,0); (w,h)=(2732,2048)");
         _stats.ProcessLine("<plist version=\"1.0\"><dict><key>FPS</key><real>60</real></dict></plist>");
         _mirroringSince = DateTime.Now.AddMinutes(-12).AddSeconds(-34);
         _recording.ProcessLine(@"Started recording to: C:\Users\Max\Videos\PadCast\PadCast_2026-12-15_18-20-04.1.H265.AAC.mp4",
@@ -1183,6 +1297,8 @@ public partial class MainWindow : Window
 
         LoadToUi();
         UpdateTray();
+        if (before.DeviceName != _settings.DeviceName) NameClashCard.Visibility = Visibility.Collapsed;
+        Dispatcher.BeginInvoke(FitToVideo, DispatcherPriority.Loaded); // rotation may have turned the picture
         CheckRestartNeeded();
         TrySaveSettings();
         UpdateStatusUi();
@@ -1197,8 +1313,12 @@ public partial class MainWindow : Window
             return;
         }
         var stamp = new DateTime(2000, 1, 1);
-        var then = UxPlayArguments.ToDisplayString(UxPlayArguments.Build(a, stamp, null, null));
-        var now = UxPlayArguments.ToDisplayString(UxPlayArguments.Build(_settings, stamp, null, null));
+        // PadCast's UxPlay takes device lists and rotation live; only other changes need a restart.
+        var (before, after) = _status.LiveControls
+            ? (LiveControl.WithoutLiveSettings(a), LiveControl.WithoutLiveSettings(_settings))
+            : (a, _settings);
+        var then = UxPlayArguments.ToDisplayString(UxPlayArguments.Build(before, stamp, null, null));
+        var now = UxPlayArguments.ToDisplayString(UxPlayArguments.Build(after, stamp, null, null));
         SetRestartHint(then != now || a.MusicMode != _settings.MusicMode || a.ShowStreamStats != _settings.ShowStreamStats ||
                        a.EmbedVideo != _settings.EmbedVideo || a.UxPlayPath != _settings.UxPlayPath);
     }
@@ -1473,6 +1593,42 @@ public partial class MainWindow : Window
     {
         try { _settings.Save(SettingsPath); }
         catch (Exception ex) { Log("! Could not save settings: " + ex.Message); }
+        WriteLiveFiles();
+    }
+
+    // ================= Live changes (no restart) =================
+
+    private static readonly string LiveDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PadCast", "live");
+    private static readonly string AccessFile = Path.Combine(LiveDir, "access.txt");
+    private static readonly string ControlFile = Path.Combine(LiveDir, "control.txt");
+
+    /// <summary>
+    /// Hands the device lists and the picture orientation to the running UxPlay. PadCast's build reads
+    /// them within a moment; other builds ignore them and get the same values as arguments at start.
+    /// </summary>
+    private void WriteLiveFiles()
+    {
+        if (App.ScreenshotMode) return;
+        try
+        {
+            Directory.CreateDirectory(LiveDir);
+            WriteAtomically(AccessFile, LiveControl.AccessFile(_settings));
+            WriteAtomically(ControlFile, LiveControl.ControlFile(_settings));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log("! Could not hand the new settings to the receiver: " + ex.Message);
+        }
+    }
+
+    /// <summary>UxPlay polls these files, so it must never see half of one.</summary>
+    private static void WriteAtomically(string path, string text)
+    {
+        if (File.Exists(path) && File.ReadAllText(path) == text) return;
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, text);
+        File.Move(temp, path, overwrite: true);
     }
 
     private void Setting_Changed(object sender, RoutedEventArgs e)

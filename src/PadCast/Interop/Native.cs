@@ -5,6 +5,21 @@ namespace PadCast.Interop;
 
 internal static class Native
 {
+    [DllImport("secur32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool GetUserNameEx(int nameFormat, System.Text.StringBuilder name, ref uint size);
+
+    /// <summary>The signed-in user's full name ("Sebastian Müller"), or null.</summary>
+    public static string? UserDisplayName()
+    {
+        try
+        {
+            uint size = 256;
+            var sb = new System.Text.StringBuilder((int)size);
+            return GetUserNameEx(3 /* NameDisplay */, sb, ref size) ? sb.ToString() : null;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return null; }
+    }
+
     public const int GWL_STYLE = -16;
     public const int GWL_EXSTYLE = -20;
 

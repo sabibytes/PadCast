@@ -30,7 +30,8 @@ jobs:
             @('settings', 'settings', ''), @('settings-general', 'settings:general', ''), @('settings-video', 'settings:video', ''),
             @('settings-shortcuts', 'settings:shortcuts', ''), @('settings-about', 'settings:about', ''),
             @('whatsnew', 'whatsnew', ''), @('popout', 'popout', 'mirroring'),
-            @('request', 'main', 'request'), @('settings-connection', 'settings:connection', 'devices')
+            @('request', 'main', 'request'), @('settings-connection', 'settings:connection', 'devices'),
+            @('clash', 'main', 'clash'), @('settings-update', 'settings:general', 'update')
           )
           foreach ($p in $pages) {
             $png = "$PWD/shots/$($p[0]).png"

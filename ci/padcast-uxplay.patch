@@ -1,0 +1,262 @@
+diff --git a/lib/mdnsd/mdnsd.c b/lib/mdnsd/mdnsd.c
+index 97a1ba6..50b8aa1 100644
+--- a/lib/mdnsd/mdnsd.c
++++ b/lib/mdnsd/mdnsd.c
+@@ -856,6 +856,62 @@ static int mdns_question_matches_service(const mdnsd_t *mdnsd, const char *name,
+     return 0;
+ }
+ 
++/* PadCast: this responder does no name-conflict probing, so two receivers with the same name
++ * both answer for it and iPads flip between them. Spot another host answering for our AirPlay
++ * name (its SRV record points to a different host) and say so once, for PadCast to show. */
++static void mdns_check_name_conflict(mdnsd_t *mdnsd, const unsigned char *bytes, size_t length)
++{
++    static int reported = 0;
++    size_t offset = 12;
++    unsigned int qdcount, rrcount;
++
++    if (reported || length < 12) {
++        return;
++    }
++    qdcount = mdns_read_u16(bytes + 4);
++    rrcount = (unsigned int) mdns_read_u16(bytes + 6) + mdns_read_u16(bytes + 8) + mdns_read_u16(bytes + 10);
++    for (unsigned int i = 0; i < qdcount; i++) {
++        char name[MDNSD_MAX_NAME];
++        if (mdns_read_name(bytes, length, &offset, name, sizeof(name)) || offset + 4 > length) {
++            return;
++        }
++        offset += 4;
++    }
++    for (unsigned int i = 0; i < rrcount; i++) {
++        char name[MDNSD_MAX_NAME];
++        uint16_t type, rdlength;
++        size_t rdata;
++        if (mdns_read_name(bytes, length, &offset, name, sizeof(name)) || offset + 10 > length) {
++            return;
++        }
++        type = mdns_read_u16(bytes + offset);
++        rdlength = mdns_read_u16(bytes + offset + 8);
++        rdata = offset + 10;
++        offset = rdata + rdlength;
++        if (offset > length) {
++            return;
++        }
++        if (type == 33 /* SRV */ && rdlength > 6 && mdnsd->airplay.registered &&
++            mdns_name_equals(name, mdnsd->airplay.name)) {
++            char target[MDNSD_MAX_NAME];
++            size_t target_offset = rdata + 6;
++            if (!mdns_read_name(bytes, length, &target_offset, target, sizeof(target)) &&
++                !mdns_name_equals(target, mdnsd->host_name)) {
++                char shown[MDNSD_MAX_NAME];
++                char *suffix;
++                snprintf(shown, sizeof(shown), "%s", mdnsd->airplay.name);
++                suffix = strstr(shown, "._airplay._tcp.local");
++                if (suffix) {
++                    *suffix = '\0';
++                }
++                printf("PadCast: another receiver on the network is also called \"%s\"\n", shown);
++                reported = 1;
++                return;
++            }
++        }
++    }
++}
++
+ static void mdns_handle_query(mdnsd_t *mdnsd, const unsigned char *bytes,
+                               size_t length, mdns_family_t family,
+                               const void *from, int from_port)
+@@ -874,6 +930,9 @@ static void mdns_handle_query(mdnsd_t *mdnsd, const unsigned char *bytes,
+ 
+     flags = mdns_read_u16(bytes + 2);
+     if (flags & 0x8000) {
++        MUTEX_LOCK(mdnsd->mutex);
++        mdns_check_name_conflict(mdnsd, bytes, length);
++        MUTEX_UNLOCK(mdnsd->mutex);
+         return;
+     }
+ 
+diff --git a/renderers/video_renderer.c b/renderers/video_renderer.c
+index b6c1f1c..60cc1d6 100644
+--- a/renderers/video_renderer.c
++++ b/renderers/video_renderer.c
+@@ -124,6 +124,24 @@ static char h265[] = "h265";
+ static char hls[]  = "hls";
+ static char jpeg[] = "jpeg";
+ 
++/* PadCast: when PadCast controls the orientation, the pipeline gets one named videoflip
++ * whose direction can change while it plays (see video_renderer_set_orientation). */
++static char padcast_orientation[16] = "identity";
++
++void video_renderer_set_orientation(const char *method) {
++    snprintf(padcast_orientation, sizeof(padcast_orientation), "%s", method);
++    for (int i = 0; i < n_renderers; i++) {
++        if (!renderer_type[i] || !renderer_type[i]->pipeline) {
++            continue;
++        }
++        GstElement *flip = gst_bin_get_by_name(GST_BIN(renderer_type[i]->pipeline), "padcast_flip");
++        if (flip) {
++            gst_util_set_object_arg(G_OBJECT(flip), "video-direction", padcast_orientation);
++            gst_object_unref(flip);
++        }
++    }
++}
++
+ static void append_videoflip (GString *launch, const videoflip_t *flip, const videoflip_t *rot) {
+     /* videoflip image transform */
+     switch (*flip) {
+@@ -389,7 +407,11 @@ void video_renderer_init(logger_t *render_logger, const char *server_name, video
+             }
+             if (!rtp || jpeg_pipeline) {
+                 g_string_append(launch, " ! ");
+-                append_videoflip(launch, &videoflip[0], &videoflip[1]);
++                if (g_getenv("PADCAST_CONTROL_FILE")) {
++                    g_string_append_printf(launch, "videoflip name=padcast_flip video-direction=%s ! ", padcast_orientation);
++                } else {
++                    append_videoflip(launch, &videoflip[0], &videoflip[1]);
++                }
+                 g_string_append(launch, converter);
+                 g_string_append(launch, " ! ");
+                 g_string_append(launch, "videoscale ! ");
+diff --git a/renderers/video_renderer.h b/renderers/video_renderer.h
+index 4a6e012..1f47ce3 100644
+--- a/renderers/video_renderer.h
++++ b/renderers/video_renderer.h
+@@ -61,6 +61,7 @@ void video_renderer_init (logger_t *logger, const char *server_name, videoflip_t
+                           bool initial_fullscreen, bool video_sync, bool h265_support, bool coverart_support,
+                           guint playbin_version,  const char *uri);
+ void video_renderer_start ();
++void video_renderer_set_orientation(const char *method); /* PadCast */
+ void video_renderer_stop ();
+ void video_renderer_set_device_model(const char *model, const char *name);
+ void video_renderer_set_track_metadata(const char *title, const char *artist, const char *album);
+diff --git a/uxplay.cpp b/uxplay.cpp
+index 86e84cc..925d98e 100644
+--- a/uxplay.cpp
++++ b/uxplay.cpp
+@@ -683,6 +683,38 @@ static gboolean feedback_callback(gpointer loop) {
+     return TRUE;
+ }
+ 
++/* PadCast: picture orientation that can change while mirroring (PADCAST_CONTROL_FILE,
++ * a line "orientation <method>"), so rotating or flipping needs no reconnect. */
++static gboolean padcast_control_callback(gpointer loop) {
++    static const char *methods[] = { "identity", "90r", "180", "90l", "horiz", "vert", "ul-lr", "ur-ll" };
++    static char current[16] = "identity";
++    const char *path = g_getenv("PADCAST_CONTROL_FILE");
++    if (!path || !*path) {
++        return FALSE;
++    }
++    FILE *file = fopen(path, "r");
++    if (!file) {
++        return TRUE;
++    }
++    char line[64];
++    while (fgets(line, sizeof(line), file)) {
++        char kind[16] = { 0 };
++        char value[16] = { 0 };
++        if (sscanf(line, "%15s %15s", kind, value) != 2 || strcmp(kind, "orientation")) {
++            continue;
++        }
++        for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
++            if (!strcmp(value, methods[i]) && strcmp(value, current)) {
++                snprintf(current, sizeof(current), "%s", methods[i]);
++                video_renderer_set_orientation(current);
++                LOGI("PadCast: orientation is now %s", current);
++            }
++        }
++    }
++    fclose(file);
++    return TRUE;
++}
++
+ static gboolean reset_callback(gpointer loop) {
+     if (reset_loop) {
+         g_main_loop_quit((GMainLoop *) loop);
+@@ -872,6 +904,8 @@ static void main_loop()  {
+     missed_feedback = 0;
+     guint feedback_watch_id = g_timeout_add_seconds(1, (GSourceFunc) feedback_callback, (gpointer) loop);
+     guint reset_watch_id = g_timeout_add(100, (GSourceFunc) reset_callback, (gpointer) loop);
++    guint padcast_control_id = g_getenv("PADCAST_CONTROL_FILE")
++        ? g_timeout_add(250, (GSourceFunc) padcast_control_callback, (gpointer) loop) : 0;
+ 
+ #ifdef EXTERNAL_DNS_SD
+     guint dnssd_watch_id[2] = { 0 };
+@@ -945,6 +979,7 @@ static void main_loop()  {
+     }
+     if (gst_x11_window_id > 0) g_source_remove(gst_x11_window_id);
+     if (reset_watch_id > 0) g_source_remove(reset_watch_id);
++    if (padcast_control_id > 0) g_source_remove(padcast_control_id);
+     if (progress_id > 0) g_source_remove(progress_id);
+     if (video_eos_watch_id > 0) g_source_remove(video_eos_watch_id);
+     if (feedback_watch_id > 0) g_source_remove(feedback_watch_id);
+@@ -2602,6 +2637,43 @@ static int start_dnssd(std::vector<char> hw_addr, std::string name) {
+     return 0;
+ }
+ 
++/* PadCast: the allowed and blocked devices live in a file PadCast keeps up to date
++ * (PADCAST_ACCESS_FILE), so allowing a device needs no restart. Read on every request. */
++static void padcast_reload_access() {
++    const char *path = g_getenv("PADCAST_ACCESS_FILE");
++    if (!path || !*path) {
++        return;
++    }
++    FILE *file = fopen(path, "r");
++    if (!file) {
++        return;
++    }
++    std::vector<std::string> allow, block;
++    bool restrict_seen = false, restrict_value = restrict_clients;
++    char line[160];
++    while (fgets(line, sizeof(line), file)) {
++        char kind[16] = { 0 };
++        char value[64] = { 0 };
++        if (sscanf(line, "%15s %63s", kind, value) != 2) {
++            continue;
++        }
++        if (!strcmp(kind, "allow")) {
++            allow.push_back(value);
++        } else if (!strcmp(kind, "block")) {
++            block.push_back(value);
++        } else if (!strcmp(kind, "restrict")) {
++            restrict_seen = true;
++            restrict_value = (value[0] == '1');
++        }
++    }
++    fclose(file);
++    allowed_clients = allow;
++    blocked_clients = block;
++    if (restrict_seen) {
++        restrict_clients = restrict_value;
++    }
++}
++
+ static bool check_client(char *deviceid) {
+     bool ret = false;
+     int list =  allowed_clients.size();
+@@ -2801,11 +2873,12 @@ extern "C" void conn_reset (void *cls, int reason) {
+ 
+ extern "C" void report_client_request(void *cls, char *deviceid, char * model, char *name, bool *admit) {
+     LOGI("connection request from %s (%s) with deviceID = %s\n", name, model, deviceid ? deviceid : "(no DeviceID)");
+-    if (restrict_clients && deviceid) {
+-        *admit = check_client(deviceid);
++    padcast_reload_access();
++    if (restrict_clients) { /* PadCast: no deviceID, no entry */
++        *admit = deviceid != NULL && check_client(deviceid);
+         if (*admit == false) {
+             LOGI("client connections have been restricted to those with listed deviceID,\nuse \"-allow %s\" to allow this client to connect.\n",
+-                 deviceid);
++                 deviceid ? deviceid : "(no DeviceID)");
+         }
+     } else {
+         *admit = true;
+@@ -3426,6 +3499,10 @@ void real_main (int argc, char *argv[]) {
+ int main (int argc, char *argv[]) {
+ #endif
+     std::vector<char> server_hw_addr;
++    setvbuf(stdout, NULL, _IONBF, 0); /* PadCast: unbuffered output so the GUI sees log lines live */
++    if (g_getenv("PADCAST_CONTROL_FILE")) {
++        printf("PadCast patch: live access, live orientation\n"); /* PadCast: tells the GUI no restarts are needed */
++    }
+     std::string config_file = "";
+ 
+ #ifdef _WIN32

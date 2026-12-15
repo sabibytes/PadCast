@@ -19,7 +19,8 @@ public partial class SettingsWindow : Window
     private HotkeyAction? _capturing;
 
     /// <summary>Runs an update check from the "Check now" button; returns a message to show.</summary>
-    public Func<Task<string>>? CheckForUpdatesNow { get; set; }
+    public Func<Task<UpdateCheckResult>>? CheckForUpdatesNow { get; set; }
+    private string? _releaseUrl;
     public Action? ShowWhatsNew { get; set; }
     public Action<string>? Log { get; set; }
 
@@ -57,6 +58,7 @@ public partial class SettingsWindow : Window
         RotateCombo.SelectedIndex = (int)s.Rotation;
         FlipCombo.SelectedIndex = (int)s.Flip;
         EmbedCheck.IsChecked = s.EmbedVideo;
+        FitWindowCheck.IsChecked = s.FitWindowToVideo;
         StatsCheck.IsChecked = s.ShowStreamStats;
         SinkCombo.SelectedIndex = (int)s.VideoSink;
 
@@ -291,11 +293,39 @@ public partial class SettingsWindow : Window
 
     private async void CheckNow_Click(object sender, RoutedEventArgs e)
     {
+        // After finding a new version, the same button opens its download page.
+        if (_releaseUrl != null)
+        {
+            WhatsNew.OpenUrl(_releaseUrl);
+            return;
+        }
         if (CheckForUpdatesNow == null) return;
         CheckNowButton.IsEnabled = false;
+        UpdateIcon.Visibility = Visibility.Collapsed;
+        UpdateResult.ClearValue(TextBlock.ForegroundProperty);
         UpdateResult.Text = "Checking…";
-        UpdateResult.Text = await CheckForUpdatesNow();
+        var result = await CheckForUpdatesNow();
         CheckNowButton.IsEnabled = true;
+        ShowUpdateResult(result);
+    }
+
+    public void ShowUpdateResult(UpdateCheckResult result)
+    {
+        UpdateResult.Text = result.Text;
+        var (glyph, brush) = result.Outcome switch
+        {
+            UpdateOutcome.UpToDate => ("\uE73E", "Good"),
+            UpdateOutcome.Available => ("\uE7BA", "Warn"),
+            _ => ("\uE783", "Danger"),
+        };
+        UpdateIcon.Text = glyph;
+        UpdateIcon.Foreground = UpdateResult.Foreground = (System.Windows.Media.Brush)FindResource(brush);
+        UpdateIcon.Visibility = Visibility.Visible;
+        if (result.Outcome == UpdateOutcome.Available && result.Url != null)
+        {
+            _releaseUrl = result.Url;
+            CheckNowButton.Content = "Download";
+        }
     }
 
     private void Firewall_Click(object sender, RoutedEventArgs e)
@@ -435,6 +465,7 @@ public partial class SettingsWindow : Window
         s.Rotation = (VideoRotation)Math.Max(0, RotateCombo.SelectedIndex);
         s.Flip = (VideoFlip)Math.Max(0, FlipCombo.SelectedIndex);
         s.EmbedVideo = EmbedCheck.IsChecked == true;
+        s.FitWindowToVideo = FitWindowCheck.IsChecked == true;
         s.ShowStreamStats = StatsCheck.IsChecked == true;
         s.VideoSink = (VideoSink)Math.Max(0, SinkCombo.SelectedIndex);
 
