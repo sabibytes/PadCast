@@ -11,6 +11,9 @@ public static class LiveControl
     /// <summary>Printed by the patched UxPlay at start. Without it, changes need a restart as before.</summary>
     public const string Marker = "PadCast patch: live access, live orientation";
 
+    /// <summary>Added to <see cref="Marker"/> by builds that also take the volume from the control file.</summary>
+    public const string VolumeMarker = "live volume";
+
     public const string AccessVariable = "PADCAST_ACCESS_FILE";
     public const string ControlVariable = "PADCAST_CONTROL_FILE";
 
@@ -24,7 +27,11 @@ public static class LiveControl
         return b.ToString();
     }
 
-    public static string ControlFile(ReceiverSettings s) => $"orientation {Orientation(s.Rotation, s.Flip)}\n";
+    /// <summary>Lines "orientation &lt;method&gt;", "volume &lt;0..1&gt;" and "mute 0|1".</summary>
+    public static string ControlFile(ReceiverSettings s) =>
+        $"orientation {Orientation(s.Rotation, s.Flip)}\n" +
+        $"volume {(Math.Clamp(s.Volume, 0, 100) / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}\n" +
+        $"mute {(s.Muted ? '1' : '0')}\n";
 
     /// <summary>One GStreamer videoflip method for a turn plus a flip, the same table UxPlay uses for -r and -f.</summary>
     public static string Orientation(VideoRotation rotation, VideoFlip flip) => (flip, rotation) switch
