@@ -437,9 +437,15 @@ public partial class MainWindow : Window
             Width = Math.Max(240, s.PopOutWidth),
             Height = Math.Max(180, s.PopOutHeight),
             Topmost = s.PopOutTopmost,
+            LockAspect = s.PopOutLockAspect,
             PinShortcutText = () => KeyName(HotkeyAction.AlwaysOnTop),
             PopInShortcutText = () => KeyName(HotkeyAction.PopOut),
             KeyForwarder = e => _hotkeys.HandleKeyDown(e),
+        };
+        w.LockAspectChanged += locked =>
+        {
+            _settings.PopOutLockAspect = locked;
+            TrySaveSettings();
         };
         if (IsOnScreen(s.PopOutLeft, s.PopOutTop, w.Width, w.Height))
         {
@@ -479,6 +485,7 @@ public partial class MainWindow : Window
         _settings.PopOutWidth = bounds.Width;
         _settings.PopOutHeight = bounds.Height;
         _settings.PopOutTopmost = w.Topmost;
+        _settings.PopOutLockAspect = w.LockAspect;
 
         if (w.Video.HasLiveChild)
         {
@@ -682,16 +689,18 @@ public partial class MainWindow : Window
     /// </summary>
     private void FitToVideo()
     {
-        if (!_settings.FitWindowToVideo || App.ScreenshotMode) return;
         var (vw, vh) = ((double)_status.VideoWidth, (double)_status.VideoHeight);
-        if (vw <= 0 || vh <= 0) return;
+        if (vw <= 0 || vh <= 0 || App.ScreenshotMode) return;
         if (LiveControl.SwapsSides(_settings.Rotation)) (vw, vh) = (vh, vw);
 
         if (_popOut != null)
         {
-            _popOut.FitTo(vw / vh);
+            // The lock needs the shape even when the window shouldn't resize by itself.
+            _popOut.Aspect = vw / vh;
+            if (_settings.FitWindowToVideo || _popOut.LockAspect) _popOut.FitTo(vw / vh);
             return;
         }
+        if (!_settings.FitWindowToVideo) return;
         if (WindowState != WindowState.Normal || !IsVisible) return;
         if (StageGrid.ActualWidth < 1 || StageGrid.ActualHeight < 1) return;
 

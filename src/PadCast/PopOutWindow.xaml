@@ -25,6 +25,9 @@
                 <Setter Property="Margin" Value="0"/>
               </Style>
             </StackPanel.Resources>
+            <Button x:Name="LockButton" Click="Lock_Click" AutomationProperties.Name="Keep the picture's shape">
+              <TextBlock x:Name="LockIcon" Style="{StaticResource Icon}" Text="&#xE72E;" FontSize="13"/>
+            </Button>
             <Button x:Name="PinButton" Click="Pin_Click">
               <TextBlock x:Name="PinIcon" Style="{StaticResource Icon}" Text="&#xE718;" FontSize="13"/>
             </Button>
