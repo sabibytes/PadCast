@@ -26,6 +26,19 @@ public sealed partial class ReceiverStatus
     public string? ClientName { get; private set; }
     public string? ClientModel { get; private set; }
     public string? Codec { get; private set; }
+    /// <summary>deviceID of the connected client (from its connection request).</summary>
+    public string? ClientId { get; private set; }
+
+    /// <summary>
+    /// Predicts whether UxPlay lets a device in (see <see cref="DeviceAccess.Admits"/>), so a refused
+    /// device never shows as "connecting". Null: every device counts as admitted.
+    /// </summary>
+    public Func<string?, bool>? Admits { get; set; }
+
+    /// <summary>A device that isn't allowed yet tried to connect: (name, model, deviceID).</summary>
+    public event Action<KnownDevice>? DeviceRefused;
+
+    private KnownDevice? _lastRequest;
 
     /// <summary>Raised when State, ClientName or Codec change.</summary>
     public event Action? Changed;
@@ -33,14 +46,14 @@ public sealed partial class ReceiverStatus
     public void OnProcessStarted()
     {
         _openSockets.Clear();
-        ClientName = ClientModel = Codec = null;
+        ClientName = ClientModel = ClientId = Codec = null;
         Set(ReceiverState.Starting);
     }
 
     public void OnProcessExited()
     {
         _openSockets.Clear();
-        ClientName = ClientModel = Codec = null;
+        ClientName = ClientModel = ClientId = Codec = null;
         Set(ReceiverState.Stopped);
     }
 
@@ -56,9 +69,31 @@ public sealed partial class ReceiverStatus
         var m = ClientRequestRegex().Match(line);
         if (m.Success)
         {
-            ClientName = m.Groups["name"].Value.Trim();
-            ClientModel = m.Groups["model"].Value.Trim();
+            var id = m.Groups["id"].Value.Trim();
+            _lastRequest = new KnownDevice
+            {
+                Id = DeviceAccess.IsValidId(id) ? id : "",
+                Name = m.Groups["name"].Value.Trim(),
+                Model = m.Groups["model"].Value.Trim(),
+            };
+            if (Admits != null && !Admits(_lastRequest.Id.Length > 0 ? _lastRequest.Id : null)) return false;
+            ClientName = _lastRequest.Name;
+            ClientModel = _lastRequest.Model;
+            ClientId = _lastRequest.Id;
             if (State != ReceiverState.Mirroring) Set(ReceiverState.Connected, force: true);
+            return false;
+        }
+
+        // UxPlay's own word on refusals (the prediction above only avoids a "connecting" flicker).
+        if (line.Contains("client connections have been restricted", StringComparison.Ordinal))
+        {
+            if (_lastRequest != null) DeviceRefused?.Invoke(_lastRequest);
+            if (State == ReceiverState.Connected && ClientId == _lastRequest?.Id) BackToWaiting();
+            return false;
+        }
+        if (line.Contains("attempt to connect by blocked client", StringComparison.Ordinal))
+        {
+            if (State == ReceiverState.Connected && ClientId == _lastRequest?.Id) BackToWaiting();
             return false;
         }
 
@@ -108,7 +143,7 @@ public sealed partial class ReceiverStatus
     private void BackToWaiting()
     {
         _openSockets.Clear();
-        ClientName = ClientModel = Codec = null;
+        ClientName = ClientModel = ClientId = Codec = null;
         Set(ReceiverState.Waiting, force: true);
     }
 
@@ -129,7 +164,7 @@ public sealed partial class ReceiverStatus
         _ => State.ToString(),
     };
 
-    [GeneratedRegex(@"connection request from (?<name>.*) \((?<model>[^()]*)\) with deviceID")]
+    [GeneratedRegex(@"connection request from (?<name>.*) \((?<model>[^()]*)\) with deviceID = (?<id>\S*)")]
     private static partial Regex ClientRequestRegex();
 
     [GeneratedRegex(@"Accepted IPv[46] client on socket (?<sock>\d+)")]

@@ -87,6 +87,15 @@ public sealed class ReceiverSettings
     public VideoRotation Rotation { get; set; }
     public VideoFlip Flip { get; set; }
 
+    /// <summary>
+    /// Only devices in <see cref="AllowedDevices"/> may connect; PadCast asks about new ones.
+    /// On by default: otherwise anyone on the same network can mirror to this PC.
+    /// </summary>
+    public bool AskBeforeNewDevices { get; set; } = true;
+    public List<KnownDevice> AllowedDevices { get; set; } = new();
+    /// <summary>Never allowed, even when <see cref="AskBeforeNewDevices"/> is off.</summary>
+    public List<KnownDevice> BlockedDevices { get; set; } = new();
+
     /// <summary>Show title, artist and cover art when the iPad plays music over AirPlay.</summary>
     public bool MusicMode { get; set; } = true;
 

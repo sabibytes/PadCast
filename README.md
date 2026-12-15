@@ -45,6 +45,7 @@
 | 🎵 **Music mode** | Shows song, artist and cover art when the iPad plays music to your PC |
 | 🔄 **Rotate & flip** | Turn or mirror the picture |
 | 🔌 **Wired option** | Use a USB-C Ethernet adapter on the iPad for the most stable stream |
+| 🔒 **Only your devices** | A new iPad or iPhone has to be allowed before it can mirror to your PC |
 | 📦 **Nothing to install** | Unzip and run. Everything it needs is included |
 
 ## 🚀 Get started
@@ -114,6 +115,25 @@ AirPlay treats these as requests. The iPad has the final say on resolution, fram
 **OBS, the easy way:** add a *Window Capture* of PadCast and press <kbd>F11</kbd>.
 
 **OBS, direct:** turn on *Send video straight to OBS (RTP)*, install the [obs-gstreamer](https://github.com/fzwoch/obs-gstreamer) plugin, add a *GStreamer Source* and paste the pipeline from **Copy pipeline**.
+
+## 🔒 Security & privacy
+
+- **Only devices you allow.** The first time an iPad or iPhone connects, PadCast asks *Allow* or *Block*. Until you allow it, it can't mirror. Manage the list in **Settings → Connection**. Turning this off lets anyone on your network mirror to your PC.
+- **PIN for the strongest lock.** A device list stops strangers and accidents, but a device ID can be faked by someone on the same network. A PIN can't: the iPad has to enter it once, and the pairing is cryptographic.
+- **Private networks only.** The firewall rule PadCast adds only lets UxPlay in on networks Windows calls *Private*. On public Wi-Fi nobody can connect.
+- **No accounts, no tracking.** Nothing is sent anywhere. The only thing PadCast asks the internet is GitHub's "latest release" page (turn it off in Settings), and it never downloads or installs anything by itself.
+- **Up to date UxPlay.** A monthly check opens an issue when UxPlay, the part that talks to the network, has new commits.
+
+**Check a download.** Every release lists the zip's SHA-256 and has a signed build attestation:
+
+```powershell
+(Get-FileHash PadCast-0.4.1-win-x64.zip).Hash
+```
+```bash
+gh attestation verify PadCast-0.4.1-win-x64.zip -R sabibytes/PadCast
+```
+
+The second command proves the zip was built by this repository's GitHub Actions from the release tag, not changed afterwards. Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## 🔌 Wired connection
 

@@ -133,6 +133,24 @@ public class UpdateTests
         Assert.Null(AppUpdate.ParseRelease("not json"));
     }
 
+    [Theory]
+    [InlineData("https://github.com/sabibytes/PadCast/releases/tag/v0.4.1", true)]
+    [InlineData("https://github.com/sabibytes/padcast/releases/tag/v0.4.1", true)]
+    [InlineData("http://github.com/sabibytes/PadCast/releases/tag/v0.4.1", false)]
+    [InlineData("https://github.com.evil.example/sabibytes/PadCast/releases/", false)]
+    [InlineData("https://evil@github.com/sabibytes/PadCast/releases/", false)]
+    [InlineData("https://github.com/someone/PadCast/releases/tag/v9.9.9", false)]
+    [InlineData("https://github.com/sabibytes/PadCast-evil/releases/tag/v1", false)]
+    [InlineData("file:///C:/Windows/System32/calc.exe", false)]
+    [InlineData("calc.exe", false)]
+    [InlineData(null, false)]
+    public void OnlyOwnReleaseLinksAreOpened(string? url, bool ok)
+    {
+        Assert.Equal(ok, AppUpdate.IsOwnReleaseUrl(url));
+        var json = "{\"tag_name\":\"v9.0.0\",\"html_url\":" + (url == null ? "null" : "\"" + url + "\"") + "}";
+        Assert.Equal(ok ? url : AppUpdate.ReleasesPage, AppUpdate.ParseRelease(json)!.Url);
+    }
+
     [Fact]
     public void ChecksAtMostDaily()
     {

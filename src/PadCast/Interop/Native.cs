@@ -79,6 +79,31 @@ internal static class Native
     }
 
     /// <summary>Visible top-level windows owned by a process, skipping console windows.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FLASHWINFO
+    {
+        public uint cbSize;
+        public IntPtr hwnd;
+        public uint dwFlags;
+        public uint uCount;
+        public uint dwTimeout;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool FlashWindowEx(ref FLASHWINFO info);
+
+    /// <summary>Flashes the taskbar button until the window comes to the front.</summary>
+    public static void Flash(IntPtr hwnd)
+    {
+        var info = new FLASHWINFO
+        {
+            cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(),
+            hwnd = hwnd,
+            dwFlags = 0x3 | 0xC, // FLASHW_ALL | FLASHW_TIMERNOFG
+        };
+        FlashWindowEx(ref info);
+    }
+
     public static List<IntPtr> FindProcessWindows(int processId)
     {
         var found = new List<IntPtr>();

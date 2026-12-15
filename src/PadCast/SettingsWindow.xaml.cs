@@ -40,6 +40,9 @@ public partial class SettingsWindow : Window
         HideHostCheck.IsChecked = s.HideHostName;
         PinBox.Text = s.Pin;
         FixedPortsCheck.IsChecked = s.FixedPorts;
+        AskDevicesCheck.IsChecked = s.AskBeforeNewDevices;
+        UpdateAskHint();
+        RefreshDevices();
         DeviceNameBox.TextChanged += (_, _) => UpdateHostHint();
         UpdateHostHint();
 
@@ -335,6 +338,46 @@ public partial class SettingsWindow : Window
 
     private void Support_Click(object sender, RoutedEventArgs e) => WhatsNew.OpenUrl(App.SupportUrl);
 
+    // ================= Who can connect =================
+
+    private sealed record DeviceRow(string Id, string Name, string Detail, string Action, string ActionLabel,
+        string Glyph, System.Windows.Media.Brush GlyphBrush);
+
+    private void RefreshDevices()
+    {
+        var s = Result;
+        var good = (System.Windows.Media.Brush)FindResource("Good");
+        var danger = (System.Windows.Media.Brush)FindResource("Danger");
+        var rows = s.AllowedDevices
+            .Select(d => new DeviceRow(d.Id, Label(d), Detail(d, "Allowed"), "Remove", $"Remove {Label(d)}", "\uE73E", good))
+            .Concat(s.BlockedDevices
+                .Select(d => new DeviceRow(d.Id, Label(d), Detail(d, "Blocked"), "Unblock", $"Unblock {Label(d)}", "\uE8F8", danger)))
+            .ToList();
+        DeviceList.ItemsSource = rows;
+        NoDevicesText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        static string Label(KnownDevice d) => d.Name.Length > 0 ? d.Name : "Unnamed device";
+        static string Detail(KnownDevice d, string state) =>
+            string.Join(", ", new[] { state, d.Model, d.Id }.Where(x => !string.IsNullOrEmpty(x)));
+    }
+
+    private void DeviceForget_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string id }) DeviceAccess.Forget(Result, id);
+        RefreshDevices();
+    }
+
+    private void AskDevices_Click(object sender, RoutedEventArgs e) => UpdateAskHint();
+
+    private void UpdateAskHint()
+    {
+        var on = AskDevicesCheck.IsChecked == true;
+        AskDevicesHint.Text = on
+            ? "Recommended. New devices only get in after you allow them."
+            : "Off: anyone on your network can mirror to this PC. Blocked devices stay blocked.";
+        AskDevicesHint.Foreground = (System.Windows.Media.Brush)FindResource(on ? "Muted" : "Warn");
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var s = Result;
@@ -346,6 +389,7 @@ public partial class SettingsWindow : Window
         s.HideHostName = HideHostCheck.IsChecked == true;
         s.Pin = PinBox.Text.Trim();
         s.FixedPorts = FixedPortsCheck.IsChecked == true;
+        s.AskBeforeNewDevices = AskDevicesCheck.IsChecked == true;
 
         s.Quality = (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex);
         s.CustomWidth = ParseInt(CustomWidthBox.Text, s.CustomWidth);

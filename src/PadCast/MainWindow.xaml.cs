@@ -54,6 +54,8 @@ public partial class MainWindow : Window
     private DateTime _metaStamp, _coverStamp;
     private ReleaseInfo? _offeredRelease;
     private string? _lastScreenshot;
+    private KnownDevice? _askingAbout;
+    private readonly HashSet<string> _notNow = new();
     private bool _closing;
 
     /// <summary>Settings the running receiver was started with (to show the right hints).</summary>
@@ -109,6 +111,9 @@ public partial class MainWindow : Window
         _runner.OutputLine += line => _pendingLines.Enqueue(line);
         _runner.Exited += code => Dispatcher.BeginInvoke(() => OnReceiverExited(code));
         _status.Changed += UpdateStatusUi;
+        // Predict UxPlay's decision with the settings the receiver was started with.
+        _status.Admits = id => DeviceAccess.Admits(_activeSettings ?? _settings, id);
+        _status.DeviceRefused += OnDeviceRefused;
 
         if (App.Autostarted) WindowState = WindowState.Minimized;
         Loaded += (_, _) => OnLoaded();
@@ -641,6 +646,63 @@ public partial class MainWindow : Window
         UpdateStatusUi();
     }
 
+    // ================= Who can connect =================
+
+    private void OnDeviceRefused(KnownDevice device)
+    {
+        var name = device.Name.Length > 0 ? device.Name : "A device";
+        if (device.Id.Length == 0)
+        {
+            Log($"! {name} tried to connect without a device ID and was refused.");
+            return;
+        }
+        Log($"{name} ({device.Model}, {device.Id}) tried to connect. It isn't allowed yet.");
+        if (_notNow.Contains(device.Id) || _askingAbout?.Id == device.Id) return;
+        _askingAbout = device;
+        DevicePromptTitle.Text = $"{name} wants to connect";
+        DevicePromptText.Text = $"{(device.Model.Length > 0 ? device.Model + ". " : "")}Only allow devices you know. " +
+                                "Anyone on your network can try to connect.";
+        DevicePromptButtons.Visibility = Visibility.Visible;
+        DevicePrompt.Visibility = Visibility.Visible;
+        if (!IsActive) Native.Flash(new WindowInteropHelper(this).Handle);
+    }
+
+    private void DeviceAllow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_askingAbout is not { } d) return;
+        DeviceAccess.Allow(_settings, d);
+        TrySaveSettings();
+        Log($"Allowed {d.Name} ({d.Id}).");
+        _askingAbout = null;
+        // UxPlay reads the list when it starts, so restart it with the new device on it.
+        if (_runner.IsRunning)
+        {
+            StopReceiver();
+            StartReceiver();
+        }
+        DevicePromptTitle.Text = $"{d.Name} is allowed";
+        DevicePromptText.Text = "Choose PadCast in Screen Mirroring on the iPad again.";
+        DevicePromptButtons.Visibility = Visibility.Collapsed;
+    }
+
+    private void DeviceBlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (_askingAbout is not { } d) return;
+        DeviceAccess.Block(_settings, d);
+        TrySaveSettings();
+        Log($"Blocked {d.Name} ({d.Id}). Unblock it in Settings > Connection.");
+        _askingAbout = null;
+        DevicePrompt.Visibility = Visibility.Collapsed;
+        CheckRestartNeeded();
+    }
+
+    private void DeviceLater_Click(object sender, RoutedEventArgs e)
+    {
+        if (_askingAbout is { } d) _notNow.Add(d.Id);
+        _askingAbout = null;
+        DevicePrompt.Visibility = Visibility.Collapsed;
+    }
+
     // ================= Updates =================
 
     /// <summary>Asks GitHub for the latest release. Shows the banner if there's a newer one. Never installs.</summary>
@@ -765,11 +827,24 @@ public partial class MainWindow : Window
             SetLogVisible(true);
             return;
         }
+        if (state == "devices")
+        {
+            DeviceAccess.Allow(_settings, new KnownDevice { Id = "4A:1F:9C:20:B3:7E", Name = "Max's iPad", Model = "iPad15,5" });
+            DeviceAccess.Allow(_settings, new KnownDevice { Id = "6C:E8:5B:11:02:D4", Name = "Max's iPhone", Model = "iPhone16,2" });
+            DeviceAccess.Block(_settings, new KnownDevice { Id = "02:9E:44:A7:C0:15", Name = "Living room iPad", Model = "iPad13,18" });
+            return;
+        }
         _activeSettings = _settings.Clone();
         _activeSettings.ShowStreamStats = true;
         _status.OnProcessStarted();
         _status.ProcessLine("Initialized server socket(s) created");
         if (state == "waiting") return;
+        if (state == "request")
+        {
+            _status.ProcessLine("connection request from Lena's iPad (iPad14,10) with deviceID = 9A:3C:41:E2:7B:05");
+            _status.ProcessLine("client connections have been restricted to those with listed deviceID,");
+            return;
+        }
         _status.ProcessLine("connection request from Demo's iPad (iPad15,5) with deviceID = 00:00:00:00:00:00");
         if (state == "music")
         {
@@ -894,6 +969,10 @@ public partial class MainWindow : Window
             }
             UpdateStatsText();
         }
+
+        if (_askingAbout == null && DevicePrompt.Visibility == Visibility.Visible &&
+            state is ReceiverState.Connected or ReceiverState.Mirroring)
+            DevicePrompt.Visibility = Visibility.Collapsed;
 
         var color = state switch
         {

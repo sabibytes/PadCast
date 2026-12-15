@@ -1,0 +1,53 @@
+# UxPlay is the part of PadCast that talks to the network, and it's pinned to one commit.
+# Once a month this checks for newer UxPlay commits and keeps one issue up to date listing them,
+# so updating (and getting security fixes) is a deliberate step, not something that's forgotten.
+name: UxPlay updates
+
+on:
+  schedule:
+    - cron: '17 6 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Compare the pinned UxPlay with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pinned=$(grep -oE "UXPLAY_REF: .*'[0-9a-f]{40}'" .github/workflows/build.yml | grep -oE '[0-9a-f]{40}')
+          git clone -q --filter=blob:none --no-checkout https://github.com/FDH2/UxPlay /tmp/uxplay
+          cd /tmp/uxplay
+          head=$(git rev-parse origin/HEAD)
+          title="UxPlay has updates"
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$pinned" = "$head" ]; then
+            echo "PadCast uses the newest UxPlay ($pinned)." | tee -a "$GITHUB_STEP_SUMMARY"
+            [ -n "$existing" ] && gh issue close "$existing" -R "$GITHUB_REPOSITORY" -c "PadCast now uses the newest UxPlay."
+            exit 0
+          fi
+          count=$(git rev-list --count "$pinned..$head")
+          {
+            echo "PadCast bundles UxPlay \`$pinned\`. Upstream is $count commits ahead at \`$head\`."
+            echo
+            echo "UxPlay is the part that talks to the network, so read the changes for security fixes. To update:"
+            echo "change \`UXPLAY_REF\` in \`.github/workflows/build.yml\`, check that the PadCast patches in"
+            echo "\`ci/build-uxplay.sh\` still apply (the build fails if not), and test with an iPad."
+            echo
+            echo "### New commits"
+            git log --format='- [`%h`](https://github.com/FDH2/UxPlay/commit/%H) %s (%as)' "$pinned..$head" | head -100
+          } > /tmp/body.md
+          cat /tmp/body.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" -R "$GITHUB_REPOSITORY" --body-file /tmp/body.md
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body-file /tmp/body.md
+          fi

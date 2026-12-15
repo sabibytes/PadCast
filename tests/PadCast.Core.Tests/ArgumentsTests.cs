@@ -6,13 +6,13 @@ public class ArgumentsTests
     private static readonly DateTime Now = new(2026, 12, 14, 15, 30, 5);
 
     [Fact]
-    public void Defaults_UseHevc1440p60_LowLatency_D3D12_FixedPorts()
+    public void Defaults_UseHevc1440p60_LowLatency_D3D12_FixedPorts_Restricted()
     {
         var args = UxPlayArguments.Build(new ReceiverSettings(), Now);
         Assert.Equal(new[]
         {
             "-n", "PadCast", "-nh", "-h265", "-s", "2560x1440@60", "-fps", "60",
-            "-vsync", "no", "-as", "wasapisink", "-vs", "d3d12videosink", "-p",
+            "-vsync", "no", "-as", "wasapisink", "-vs", "d3d12videosink", "-p", "-restrict",
         }, args);
     }
 

@@ -13,12 +13,14 @@ on:
         description: UxPlay branch, tag or commit to bundle
         required: false
 
+# Read-only by default. Only the Windows job, which publishes releases, may write.
 permissions:
-  contents: write
+  contents: read
 
 env:
-  # UxPlay 1.74 (has its own mDNS, so no Apple Bonjour install is needed). Change deliberately.
-  UXPLAY_REF: ${{ inputs.uxplay_ref || '5f22d59de902a3ce41c24ad76780ae5b97a53ce1' }}
+  # UxPlay 1.74 + upstream pairing/security fixes of 2026-12-13..15 (own mDNS, no Bonjour needed).
+  # Change deliberately; the "UxPlay updates" workflow lists newer commits.
+  UXPLAY_REF: ${{ inputs.uxplay_ref || 'da52bcc91e79ecd4f4d015427cb0bc232425b71b' }}
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
 
@@ -26,8 +28,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 8.0.x
       - run: dotnet test tests/PadCast.Core.Tests -c Release
@@ -35,8 +37,12 @@ jobs:
   windows:
     needs: test
     runs-on: windows-latest
+    permissions:
+      contents: write      # publish the GitHub Release (tags only)
+      id-token: write      # sign the build attestation
+      attestations: write  # store it, so anyone can check the zip came from this workflow
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Version
         id: version
@@ -49,7 +55,7 @@ jobs:
 
       - name: Set up MSYS2
         id: msys2
-        uses: msys2/setup-msys2@v2
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           msystem: UCRT64
           update: true
@@ -84,7 +90,7 @@ jobs:
           -Bundle "$env:RUNNER_TEMP/uxplay-bundle"
           -GstInspect "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin\gst-inspect-1.0.exe"
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 8.0.x
 
@@ -138,18 +144,36 @@ jobs:
             Write-Host "----- END SCREENSHOT BASE64 $page -----"
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         continue-on-error: true
         with:
           name: ui-screenshots
           path: ${{ runner.temp }}/ui
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.zip.outputs.artifact }}
           path: ${{ steps.zip.outputs.folder }}
           if-no-files-found: error
+
+      # SHA-256 of the zip, so a download can be checked. Goes into the release text and a .sha256 file.
+      - name: Checksum
+        id: sum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 '${{ steps.zip.outputs.path }}').Hash.ToLowerInvariant()
+          "$hash *${{ steps.zip.outputs.name }}" | Set-Content '${{ steps.zip.outputs.path }}.sha256' -Encoding ascii -NoNewline
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+          Write-Host "SHA-256: $hash"
+
+      # Signed record (Sigstore) that this exact zip was built by this workflow from this commit.
+      # Check with: gh attestation verify <zip> -R sabibytes/PadCast
+      - name: Attest build provenance
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.zip.outputs.path }}
 
       # Release text = download instructions + whats-new/<version>.md (the same notes the app shows),
       # with its image paths turned into links to the pictures in this tag of the repository.
@@ -168,6 +192,16 @@ jobs:
 
           Then on your iPad/iPhone: Control Center → Screen Mirroring → PadCast.
 
+          <details><summary>Check the download</summary>
+
+          SHA-256: ``${{ steps.sum.outputs.sha256 }}``
+
+          In PowerShell: ``(Get-FileHash ${{ steps.zip.outputs.name }}).Hash`` must show the same value.
+          To prove it was built by this repository's GitHub Actions from this tag:
+          ``gh attestation verify ${{ steps.zip.outputs.name }} -R ${{ github.repository }}``
+
+          </details>
+
           "@
           $notes = "whats-new/$v.md"
           if (Test-Path $notes) {
@@ -185,8 +219,10 @@ jobs:
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          files: ${{ steps.zip.outputs.path }}
+          files: |
+            ${{ steps.zip.outputs.path }}
+            ${{ steps.zip.outputs.path }}.sha256
           generate_release_notes: true
           body_path: ${{ steps.notes.outputs.path }}

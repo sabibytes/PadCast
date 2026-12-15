@@ -117,6 +117,43 @@
           <!-- ======================= Connection -->
           <StackPanel x:Name="PageConnection" Style="{StaticResource Page}">
             <TextBlock Text="Connection" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="Who can connect" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
+                <CheckBox x:Name="AskDevicesCheck" Style="{StaticResource Toggle}" Click="AskDevices_Click"
+                          AutomationProperties.Name="Ask before a new device connects"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Ask before a new device connects" Style="{StaticResource RowTitle}"/>
+                  <TextBlock x:Name="AskDevicesHint" Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}" Padding="16,12,10,8">
+              <StackPanel>
+                <TextBlock Text="Your devices" Style="{StaticResource RowTitle}" Margin="0,0,0,2"/>
+                <TextBlock x:Name="NoDevicesText" Style="{StaticResource Hint}" Margin="0,0,0,4"
+                           Text="None yet. PadCast asks the first time a device connects."/>
+                <ItemsControl x:Name="DeviceList" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <DockPanel Margin="0,6,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Tag="{Binding Id}"
+                                Content="{Binding Action}" Click="DeviceForget_Click" VerticalAlignment="Center"
+                                AutomationProperties.Name="{Binding ActionLabel}"/>
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="{Binding Glyph}"
+                                   Foreground="{Binding GlyphBrush}" FontSize="14" Width="18" Margin="0,0,10,0"
+                                   VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" Margin="0,1,0,0"/>
+                        </StackPanel>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
             <TextBlock Text="How your iPad finds PadCast" Style="{StaticResource SectionTitle}"/>
             <Border Style="{StaticResource Row}">
               <DockPanel>
@@ -144,7 +181,7 @@
                          Margin="16,0,0,0" AutomationProperties.Name="PIN"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="PIN" Style="{StaticResource RowTitle}"/>
-                  <TextBlock Text="Optional. Four digits the iPad has to enter the first time it connects."
+                  <TextBlock Text="Four digits the iPad enters the first time it connects. The strongest lock: unlike the device list, it can't be faked."
                              Style="{StaticResource Hint}"/>
                 </StackPanel>
               </DockPanel>

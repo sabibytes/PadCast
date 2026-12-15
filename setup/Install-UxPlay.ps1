@@ -115,6 +115,16 @@ else
     echo 'WARNING: could not apply the log patch (UxPlay changed). PadCast still works, but its status may lag.'
 fi
 
+# PadCast patch: with -restrict, a client that sends no deviceID is refused too (UxPlay lets it in).
+sed -i 's|^    if (restrict_clients \&\& deviceid) {`$|    if (restrict_clients) { /* PadCast: no deviceID, no entry */|' uxplay.cpp
+sed -i 's|^        \*admit = check_client(deviceid);`$|        *admit = deviceid != NULL \&\& check_client(deviceid);|' uxplay.cpp
+sed -i 's|^                 deviceid);`$|                 deviceid ? deviceid : "(no DeviceID)");|' uxplay.cpp
+if grep -q 'PadCast: no deviceID, no entry' uxplay.cpp; then
+    echo 'Applied the PadCast access patch.'
+else
+    echo 'WARNING: could not apply the access patch (UxPlay changed).'
+fi
+
 rm -rf build
 mkdir build
 cd build

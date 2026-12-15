@@ -22,6 +22,14 @@ if ! grep -q 'PadCast: unbuffered' uxplay.cpp; then
     echo "ERROR: the PadCast log patch no longer applies to this UxPlay version." >&2
     exit 1
 fi
+# PadCast patch: with -restrict, a client that sends no deviceID is refused too (UxPlay lets it in).
+sed -i 's|^    if (restrict_clients \&\& deviceid) {$|    if (restrict_clients) { /* PadCast: no deviceID, no entry */|' uxplay.cpp
+sed -i 's|^        \*admit = check_client(deviceid);$|        *admit = deviceid != NULL \&\& check_client(deviceid);|' uxplay.cpp
+sed -i 's|^                 deviceid);$|                 deviceid ? deviceid : "(no DeviceID)");|' uxplay.cpp
+if ! grep -q 'PadCast: no deviceID, no entry' uxplay.cpp || ! grep -q 'deviceid != NULL && check_client' uxplay.cpp; then
+    echo "ERROR: the PadCast access patch no longer applies to this UxPlay version." >&2
+    exit 1
+fi
 git diff > padcast.patch
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

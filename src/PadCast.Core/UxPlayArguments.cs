@@ -102,6 +102,19 @@ public static class UxPlayArguments
             args.Add(s.Pin);
         }
 
+        // Who may connect. Invalid IDs (hand-edited settings) are skipped, never passed on.
+        if (s.AskBeforeNewDevices) args.Add("-restrict");
+        foreach (var d in s.AllowedDevices.Where(d => DeviceAccess.IsValidId(d.Id)))
+        {
+            args.Add("-allow");
+            args.Add(d.Id);
+        }
+        foreach (var d in s.BlockedDevices.Where(d => DeviceAccess.IsValidId(d.Id)))
+        {
+            args.Add("-block");
+            args.Add(d.Id);
+        }
+
         if (s.RecordToMp4)
         {
             args.Add("-mp4");
