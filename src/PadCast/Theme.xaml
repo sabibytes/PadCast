@@ -109,7 +109,8 @@
   <Style TargetType="ProgressBar">
     <Setter Property="Height" Value="6"/>
     <Setter Property="Foreground" Value="{StaticResource Accent}"/>
-    <Setter Property="Background" Value="{StaticResource Line}"/>
+    <!-- A light wash instead of a solid colour, so the track shows on cards of any tint. -->
+    <Setter Property="Background" Value="#24FFFFFF"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ProgressBar">

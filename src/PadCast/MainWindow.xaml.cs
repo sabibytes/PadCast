@@ -1288,7 +1288,7 @@ public partial class MainWindow : Window
                 var settings = new SettingsWindow(_settings, _version, Capitalize(settingsPage)) { Owner = this };
                 settings.Show();
                 settings.ShowUpdateResult(_demo == "update"
-                    ? new(UpdateOutcome.Available, "PadCast 0.6.0 is available.", AppUpdate.ReleasesPage)
+                    ? new(UpdateOutcome.Available, "PadCast 0.7.0 is available.", AppUpdate.ReleasesPage, CanInstall: true)
                     : new(UpdateOutcome.UpToDate, $"You're up to date ({_version.ToString(3)})."));
                 settings.Dispatcher.BeginInvoke(() => settings.CheckNowButton.BringIntoView(), DispatcherPriority.Loaded);
                 return settings;
@@ -1330,9 +1330,11 @@ public partial class MainWindow : Window
         }
         if (state.StartsWith("update-", StringComparison.Ordinal))
         {
-            var demoZip = "https://github.com/" + AppUpdate.Repo + "/releases/download/v0.6.0/" + AppUpdate.PackageName(new Version(0, 6, 0));
-            ShowUpdateBanner(new ReleaseInfo(new Version(0, 6, 0), "v0.6.0", AppUpdate.ReleasesPage, "",
-                new UpdatePackage(AppUpdate.PackageName(new Version(0, 6, 0)), demoZip, 143_003_683, demoZip + ".sha256")));
+            var demoVersion = new Version(_version.Major, _version.Minor + 1, 0);
+            var demoName = AppUpdate.PackageName(demoVersion);
+            var demoZip = $"https://github.com/{AppUpdate.Repo}/releases/download/v{demoVersion.ToString(3)}/{demoName}";
+            ShowUpdateBanner(new ReleaseInfo(demoVersion, "v" + demoVersion.ToString(3), AppUpdate.ReleasesPage, "",
+                new UpdatePackage(demoName, demoZip, 143_003_683, demoZip + ".sha256")));
             if (state == "update-downloading")
             {
                 SetUpdateUi(UpdateUi.Working);
