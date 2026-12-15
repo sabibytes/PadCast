@@ -61,6 +61,7 @@ public partial class MainWindow : Window
     private DateTime _musicIgnoreBeforeUtc = DateTime.MaxValue;
     private DateTime _metaStamp, _coverStamp;
     private ReleaseInfo? _offeredRelease;
+    private readonly RestartPolicy _restartPolicy = new();
     private string? _lastScreenshot;
     private KnownDevice? _askingAbout;
     private readonly HashSet<string> _notNow = new();
@@ -324,11 +325,26 @@ public partial class MainWindow : Window
         _popOut?.Video.ForgetDeadChild();
         _popOut?.Video.Release();
         Log($"! UxPlay stopped unexpectedly (exit code {exitCode}).");
-        Log("! Check the lines above. Missing GStreamer plugins? Re-download PadCast or re-run setup\\Install-UxPlay.ps1. " +
-            "Renderer crash? Try Direct3D 11 in Settings > Video.");
         _status.OnProcessExited();
         _activeSettings = null;
         UpdateStatusUi();
+
+        // UxPlay quits on any video error (a game changing the picture can cause one). Start it again so
+        // the iPad can simply reconnect, unless it keeps failing right away.
+        if (_restartPolicy.TryRestart(DateTime.Now))
+        {
+            Log("Restarting the receiver so your device can connect again…");
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                if (!_runner.IsRunning && !_closing) StartReceiver();
+            };
+            timer.Start();
+            return;
+        }
+        Log("! It keeps stopping, so PadCast leaves it off. Check the lines above. " +
+            "Renderer problem? Try Direct3D 11 in Settings > Video. Missing GStreamer files? Re-download PadCast.");
     }
 
     /// <summary>
