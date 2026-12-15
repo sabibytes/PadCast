@@ -1103,7 +1103,9 @@ public partial class MainWindow : Window
             _status.ProcessLine("client connections have been restricted to those with listed deviceID,");
             return;
         }
-        DeviceAccess.Allow(_settings, new KnownDevice { Id = "4A:1F:9C:20:B3:7E", Name = "Max's iPad", Model = "iPad15,5" });
+        var maxsIpad = new KnownDevice { Id = "4A:1F:9C:20:B3:7E", Name = "Max's iPad", Model = "iPad15,5" };
+        DeviceAccess.Allow(_settings, maxsIpad);
+        if (_activeSettings != null) DeviceAccess.Allow(_activeSettings, maxsIpad);
         _status.ProcessLine("connection request from Max's iPad (iPad15,5) with deviceID = 4A:1F:9C:20:B3:7E");
         if (state == "music")
         {
@@ -1272,7 +1274,7 @@ public partial class MainWindow : Window
             StatusHalo.Opacity = stopped ? 0 : 0.22;
         }
 
-        var recording = s.RecordToMp4 ? ", recording" : "";
+        var recording = _recording.CurrentFile != null ? ", recording" : "";
         (StatusText.Text, StatusDetail.Text) = state switch
         {
             ReceiverState.Stopped => ("Receiver is off", "Start it to connect your iPad."),
