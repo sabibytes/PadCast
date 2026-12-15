@@ -36,6 +36,9 @@ public sealed partial class ReceiverStatus
 
     /// <summary>The running UxPlay is PadCast's patched build: device lists and orientation change live.</summary>
     public bool LiveControls { get; private set; }
+
+    /// <summary>UxPlay takes PadCast's volume and mute from the control file (no Windows mixer needed).</summary>
+    public bool LiveVolume { get; private set; }
     public string? Codec { get; private set; }
     /// <summary>deviceID of the connected client (from its connection request).</summary>
     public string? ClientId { get; private set; }
@@ -60,6 +63,7 @@ public sealed partial class ReceiverStatus
         ClientName = ClientModel = ClientId = Codec = null;
         VideoWidth = VideoHeight = 0;
         LiveControls = false;
+        LiveVolume = false;
         Set(ReceiverState.Starting);
     }
 
@@ -69,6 +73,7 @@ public sealed partial class ReceiverStatus
         ClientName = ClientModel = ClientId = Codec = null;
         VideoWidth = VideoHeight = 0;
         LiveControls = false;
+        LiveVolume = false;
         Set(ReceiverState.Stopped);
     }
 
@@ -78,6 +83,7 @@ public sealed partial class ReceiverStatus
         if (line.Contains(LiveControl.Marker, StringComparison.Ordinal))
         {
             LiveControls = true;
+            LiveVolume = line.Contains(LiveControl.VolumeMarker, StringComparison.Ordinal);
             return false;
         }
 

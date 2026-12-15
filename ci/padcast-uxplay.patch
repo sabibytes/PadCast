@@ -75,6 +75,64 @@ index 97a1ba6..50b8aa1 100644
          return;
      }
  
+diff --git a/renderers/audio_renderer.c b/renderers/audio_renderer.c
+index e3b4620..db5093a 100644
+--- a/renderers/audio_renderer.c
++++ b/renderers/audio_renderer.c
+@@ -42,6 +42,13 @@ static gboolean vsync = FALSE;
+ static gboolean sync = FALSE;
+ static gboolean audio_rtp = FALSE;
+ static gdouble volume_level = 1.0;
++/* PadCast: its own volume slider and mute, applied on top of the iPad's volume. */
++static gdouble padcast_gain = 1.0;
++static gboolean padcast_mute = FALSE;
++
++static void padcast_apply_volume(GstElement *volume) {
++    g_object_set(volume, "volume", volume_level * padcast_gain, "mute", padcast_mute, NULL);
++}
+ 
+ typedef struct audio_renderer_s {
+     GstElement *appsrc; 
+@@ -207,7 +214,7 @@ void audio_renderer_init(logger_t *render_logger, const char* audiosink, const b
+         renderer_type[i]->appsrc = gst_bin_get_by_name (GST_BIN (renderer_type[i]->pipeline), "audio_source");
+         renderer_type[i]->volume = gst_bin_get_by_name (GST_BIN (renderer_type[i]->pipeline), "volume");
+         if (renderer_type[i]->volume) {
+-            g_object_set(renderer_type[i]->volume, "volume", volume_level, NULL);
++            padcast_apply_volume(renderer_type[i]->volume);
+         }
+         switch (i) {
+         case 0:
+@@ -381,7 +388,17 @@ void audio_renderer_set_volume(double volume) {
+     volume_level = (gdouble) volume;
+     for (int i = 0; i < NFORMATS; i++) {
+         if (renderer_type[i] && renderer_type[i]->volume) {
+-            g_object_set(renderer_type[i]->volume, "volume", volume_level, NULL);
++            padcast_apply_volume(renderer_type[i]->volume);
++        }
++    }
++}
++
++void audio_renderer_set_padcast_volume(double gain, int mute) {
++    padcast_gain = (gain > 1.0) ? 1.0 : ((gain < 0.0) ? 0.0 : (gdouble) gain);
++    padcast_mute = mute ? TRUE : FALSE;
++    for (int i = 0; i < NFORMATS; i++) {
++        if (renderer_type[i] && renderer_type[i]->volume) {
++            padcast_apply_volume(renderer_type[i]->volume);
+         }
+     }
+ }
+diff --git a/renderers/audio_renderer.h b/renderers/audio_renderer.h
+index df31661..7fe50c2 100644
+--- a/renderers/audio_renderer.h
++++ b/renderers/audio_renderer.h
+@@ -38,6 +38,7 @@ void audio_renderer_start(unsigned char* compression_type);
+ void audio_renderer_stop();
+ void audio_renderer_render_buffer(unsigned char* data, int *data_len, unsigned short *seqnum, uint64_t *ntp_time);
+ void audio_renderer_set_volume(double volume);
++void audio_renderer_set_padcast_volume(double gain, int mute); /* PadCast */
+ void audio_renderer_flush();
+ void audio_renderer_destroy();
+ unsigned int audio_renderer_listen(void *loop, int id);
 diff --git a/renderers/video_renderer.c b/renderers/video_renderer.c
 index b6c1f1c..54f1178 100644
 --- a/renderers/video_renderer.c
@@ -130,10 +188,10 @@ index 4a6e012..1f47ce3 100644
  void video_renderer_set_device_model(const char *model, const char *name);
  void video_renderer_set_track_metadata(const char *title, const char *artist, const char *album);
 diff --git a/uxplay.cpp b/uxplay.cpp
-index 86e84cc..925d98e 100644
+index 86e84cc..0995c3f 100644
 --- a/uxplay.cpp
 +++ b/uxplay.cpp
-@@ -683,6 +683,38 @@ static gboolean feedback_callback(gpointer loop) {
+@@ -683,6 +683,60 @@ static gboolean feedback_callback(gpointer loop) {
      return TRUE;
  }
  
@@ -150,11 +208,28 @@ index 86e84cc..925d98e 100644
 +    if (!file) {
 +        return TRUE;
 +    }
++    static double current_gain = -1.0;
++    static int current_mute = -1;
++    double gain = current_gain < 0.0 ? 1.0 : current_gain;
++    int mute = current_mute < 0 ? 0 : current_mute;
 +    char line[64];
 +    while (fgets(line, sizeof(line), file)) {
 +        char kind[16] = { 0 };
 +        char value[16] = { 0 };
-+        if (sscanf(line, "%15s %15s", kind, value) != 2 || strcmp(kind, "orientation")) {
++        if (sscanf(line, "%15s %15s", kind, value) != 2) {
++            continue;
++        }
++        if (!strcmp(kind, "volume")) {
++            char *end = NULL;
++            double v = g_ascii_strtod(value, &end);
++            if (end != value && v >= 0.0 && v <= 1.0) gain = v;
++            continue;
++        }
++        if (!strcmp(kind, "mute")) {
++            mute = (value[0] == '1');
++            continue;
++        }
++        if (strcmp(kind, "orientation")) {
 +            continue;
 +        }
 +        for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
@@ -166,13 +241,18 @@ index 86e84cc..925d98e 100644
 +        }
 +    }
 +    fclose(file);
++    if (gain != current_gain || mute != current_mute) {
++        current_gain = gain;
++        current_mute = mute;
++        audio_renderer_set_padcast_volume(gain, mute);
++    }
 +    return TRUE;
 +}
 +
  static gboolean reset_callback(gpointer loop) {
      if (reset_loop) {
          g_main_loop_quit((GMainLoop *) loop);
-@@ -872,6 +904,8 @@ static void main_loop()  {
+@@ -872,6 +926,8 @@ static void main_loop()  {
      missed_feedback = 0;
      guint feedback_watch_id = g_timeout_add_seconds(1, (GSourceFunc) feedback_callback, (gpointer) loop);
      guint reset_watch_id = g_timeout_add(100, (GSourceFunc) reset_callback, (gpointer) loop);
@@ -181,7 +261,7 @@ index 86e84cc..925d98e 100644
  
  #ifdef EXTERNAL_DNS_SD
      guint dnssd_watch_id[2] = { 0 };
-@@ -945,6 +979,7 @@ static void main_loop()  {
+@@ -945,6 +1001,7 @@ static void main_loop()  {
      }
      if (gst_x11_window_id > 0) g_source_remove(gst_x11_window_id);
      if (reset_watch_id > 0) g_source_remove(reset_watch_id);
@@ -189,7 +269,7 @@ index 86e84cc..925d98e 100644
      if (progress_id > 0) g_source_remove(progress_id);
      if (video_eos_watch_id > 0) g_source_remove(video_eos_watch_id);
      if (feedback_watch_id > 0) g_source_remove(feedback_watch_id);
-@@ -2602,6 +2637,43 @@ static int start_dnssd(std::vector<char> hw_addr, std::string name) {
+@@ -2602,6 +2659,43 @@ static int start_dnssd(std::vector<char> hw_addr, std::string name) {
      return 0;
  }
  
@@ -233,7 +313,7 @@ index 86e84cc..925d98e 100644
  static bool check_client(char *deviceid) {
      bool ret = false;
      int list =  allowed_clients.size();
-@@ -2801,11 +2873,12 @@ extern "C" void conn_reset (void *cls, int reason) {
+@@ -2801,11 +2895,12 @@ extern "C" void conn_reset (void *cls, int reason) {
  
  extern "C" void report_client_request(void *cls, char *deviceid, char * model, char *name, bool *admit) {
      LOGI("connection request from %s (%s) with deviceID = %s\n", name, model, deviceid ? deviceid : "(no DeviceID)");
@@ -249,13 +329,13 @@ index 86e84cc..925d98e 100644
          }
      } else {
          *admit = true;
-@@ -3426,6 +3499,10 @@ void real_main (int argc, char *argv[]) {
+@@ -3426,6 +3521,10 @@ void real_main (int argc, char *argv[]) {
  int main (int argc, char *argv[]) {
  #endif
      std::vector<char> server_hw_addr;
 +    setvbuf(stdout, NULL, _IONBF, 0); /* PadCast: unbuffered output so the GUI sees log lines live */
 +    if (g_getenv("PADCAST_CONTROL_FILE")) {
-+        printf("PadCast patch: live access, live orientation\n"); /* PadCast: tells the GUI no restarts are needed */
++        printf("PadCast patch: live access, live orientation, live volume\n"); /* PadCast: tells the GUI no restarts are needed */
 +    }
      std::string config_file = "";
  

@@ -1664,8 +1664,19 @@ public partial class MainWindow : Window
 
     private void ApplyVolume()
     {
-        if (_runner.ProcessId is int pid)
+        if (_runner.ProcessId is not int pid) return;
+        if (_status.LiveVolume)
+        {
+            // UxPlay applies it itself. Keep Windows' per-app volume for uxplay.exe at 100%, which Windows
+            // may remember from an older PadCast, so the two don't stack.
+            var control = LiveControl.ControlFile(_settings);
+            if (control != _lastControl) WriteLiveFiles();
+            _audio.Apply(pid, 1f, false);
+        }
+        else
+        {
             _audio.Apply(pid, _settings.Volume / 100f, _settings.Muted);
+        }
     }
 
     // ================= Log =================
@@ -1765,6 +1776,7 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PadCast", "live");
     private static readonly string AccessFile = Path.Combine(LiveDir, "access.txt");
     private static readonly string ControlFile = Path.Combine(LiveDir, "control.txt");
+    private string? _lastControl;
 
     /// <summary>
     /// Hands the device lists and the picture orientation to the running UxPlay. PadCast's build reads
@@ -1777,7 +1789,8 @@ public partial class MainWindow : Window
         {
             Directory.CreateDirectory(LiveDir);
             WriteAtomically(AccessFile, LiveControl.AccessFile(_settings));
-            WriteAtomically(ControlFile, LiveControl.ControlFile(_settings));
+            _lastControl = LiveControl.ControlFile(_settings);
+            WriteAtomically(ControlFile, _lastControl);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

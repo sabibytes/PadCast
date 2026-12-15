@@ -98,4 +98,27 @@ public class MirroringDetectionTests
         s.OnProcessExited();
         Assert.False(s.LiveControls);
     }
+
+    [Fact]
+    public void VolumeMarkerTurnsOnLiveVolume()
+    {
+        var s = new ReceiverStatus();
+        s.OnProcessStarted();
+        s.ProcessLine(LiveControl.Marker);
+        Assert.False(s.LiveVolume); // 0.5.1's UxPlay: Windows mixer
+        s.OnProcessStarted();
+        s.ProcessLine("PadCast patch: live access, live orientation, live volume");
+        Assert.True(s.LiveControls);
+        Assert.True(s.LiveVolume);
+    }
+
+    [Fact]
+    public void ControlFileCarriesVolumeAndMute()
+    {
+        var s = new ReceiverSettings { Volume = 37, Muted = true, Rotation = VideoRotation.Right };
+        Assert.Equal("orientation 90r\nvolume 0.37\nmute 1\n", LiveControl.ControlFile(s));
+        s.Volume = 100;
+        s.Muted = false;
+        Assert.Contains("volume 1.00\nmute 0\n", LiveControl.ControlFile(s));
+    }
 }
