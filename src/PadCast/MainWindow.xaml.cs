@@ -1163,6 +1163,7 @@ public partial class MainWindow : Window
                 settings.ShowUpdateResult(_demo == "update"
                     ? new(UpdateOutcome.Available, "PadCast 0.6.0 is available.", AppUpdate.ReleasesPage)
                     : new(UpdateOutcome.UpToDate, $"You're up to date ({_version.ToString(3)})."));
+                settings.Dispatcher.BeginInvoke(() => settings.CheckNowButton.BringIntoView(), DispatcherPriority.Loaded);
                 return settings;
             case "whatsnew" when WhatsNew.LoadLatest() is { } latest:
                 var notes = new WhatsNewWindow(latest.Version, latest.Markdown) { Owner = this };
