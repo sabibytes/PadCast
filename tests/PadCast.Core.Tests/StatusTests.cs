@@ -62,3 +62,21 @@ public class StatusTests
         Assert.False(s.ProcessLine("UxPlay 1.74: An Open-Source AirPlay mirroring and audio-streaming server."));
     }
 }
+
+public class RestartPolicyTests
+{
+    [Fact]
+    public void RestartsAFewTimesThenGivesUp()
+    {
+        var p = new RestartPolicy();
+        var t = new DateTime(2026, 12, 16, 20, 0, 0);
+        Assert.True(p.TryRestart(t));
+        Assert.True(p.TryRestart(t.AddSeconds(10)));
+        Assert.True(p.TryRestart(t.AddSeconds(20)));
+        Assert.False(p.TryRestart(t.AddSeconds(30)));
+        // Once things have been fine for a while, it restarts again.
+        Assert.True(p.TryRestart(t.AddMinutes(3)));
+        p.Reset();
+        Assert.True(p.TryRestart(t.AddMinutes(3)));
+    }
+}
