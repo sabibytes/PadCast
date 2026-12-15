@@ -43,7 +43,8 @@
 | 📸 **Screenshots** | One click or shortcut saves a PNG of the video and copies it to the clipboard |
 | ⌨️ **Your shortcuts** | Change every shortcut, use key combinations, even in the background (Stream Deck friendly) |
 | 🎵 **Music mode** | Shows song, artist and cover art when the iPad plays music to your PC |
-| 🔄 **Rotate & flip** | Turn or mirror the picture |
+| 🔄 **Rotate & flip** | Turn or mirror the picture, live, without reconnecting |
+| 📐 **Fits the picture** | The window takes the shape of what you mirror: iPad, turned iPad or upright iPhone |
 | 🔌 **Wired option** | Use a USB-C Ethernet adapter on the iPad for the most stable stream |
 | 🔒 **Only your devices** | A new iPad or iPhone has to be allowed before it can mirror to your PC, with a Windows notification when one asks |
 | 🏷️ **Real device names** | Shows "iPad Air 13-inch (M3)" instead of "iPad15,5" |
@@ -154,6 +155,7 @@ AirPlay can't run over the USB cable, but it runs fine over Ethernet. Plug a **U
 - Use *Advanced → Allow through Windows Firewall* in PadCast.
 - Make sure the PC's network is set to **Private**, not Public.
 - iPad and PC must be on the same network. Guest Wi-Fi often has "client isolation", which blocks devices from seeing each other.
+- Two PCs running PadCast need different names (*Settings → Connection → Name on the iPad*). PadCast picks its own name per PC and warns you if it sees another receiver with the same one.
 </details>
 
 <details>
