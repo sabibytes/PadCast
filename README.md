@@ -135,10 +135,10 @@ Recording runs for the whole session. It can't be paused: UxPlay decides about r
 **Check a download.** Every release lists the zip's SHA-256 and has a signed build attestation:
 
 ```powershell
-(Get-FileHash PadCast-0.4.1-win-x64.zip).Hash
+(Get-FileHash PadCast-0.5.1-win-x64.zip).Hash
 ```
 ```bash
-gh attestation verify PadCast-0.4.1-win-x64.zip -R sabibytes/PadCast
+gh attestation verify PadCast-0.5.1-win-x64.zip -R sabibytes/PadCast
 ```
 
 The second command proves the zip was built by this repository's GitHub Actions from the release tag, not changed afterwards. Found a security problem? See [SECURITY.md](SECURITY.md).
