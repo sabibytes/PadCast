@@ -66,19 +66,25 @@ jobs:
 
           $apply = Start-Process "$stage\PadCast.exe" -ArgumentList '--apply-update', "`"$install`"", '999999' -PassThru
           if (-not $apply.WaitForExit(90000)) { Stop-Process -Id $apply.Id -Force; throw 'apply step hung' }
+          Write-Host "apply step exit code: $($apply.ExitCode)"
           Start-Sleep -Seconds 12   # the started app deletes the leftovers after 5 seconds
           Get-ChildItem -Force -Recurse $install | ForEach-Object { Write-Host $_.FullName }
 
           $fail = @()
           if ((Get-Item "$install\PadCast.exe").VersionInfo.ProductVersion -notlike '9.9.9*') { $fail += 'PadCast.exe not replaced' }
           if ((Get-Content "$install\uxplay\uxplay.exe") -ne 'new uxplay') { $fail += 'uxplay not replaced' }
-          if ((Get-Content "$install\README.txt") -ne 'new readme') { $fail += 'new file missing' }
+          if ((Get-Content "$install\README.txt" -ErrorAction SilentlyContinue) -ne 'new readme') { $fail += 'new file missing' }
           if ((Get-Content "$install\my notes.txt") -ne 'mine') { $fail += 'user file touched' }
           if (Get-ChildItem -Force -Directory $install | Where-Object Name -like '.*') { $fail += 'leftovers not cleaned up' }
           $started = Get-Process PadCast -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$install\PadCast.exe" }
           if (-not $started) { $fail += 'updated app not started' }
           $started | Stop-Process -Force
-          if ($fail) { throw ($fail -join '; ') }
+          if ($fail) {
+            Get-WinEvent -LogName Application -MaxEvents 30 -ErrorAction SilentlyContinue |
+              Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error' } |
+              Select-Object -First 3 | ForEach-Object { Write-Host $_.Message }
+            throw ($fail -join '; ')
+          }
           Write-Host 'SELF-UPDATE OK'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
