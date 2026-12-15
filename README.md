@@ -51,6 +51,7 @@
 | 📶 **Network check** | Tells you if your PC's Wi-Fi or cable is good enough for the quality you picked |
 | 🔔 **Lives in the tray** | Icon next to the clock with the receiver state and quick actions. Can keep running when you close the window |
 | 📦 **Nothing to install** | Unzip and run. Everything it needs is included |
+| ⬆️ **Updates in one click** | When there's a new version, **Update now** downloads it, checks it against the release's SHA-256 and restarts. Your settings stay |
 
 ## 🚀 Get started
 
@@ -95,7 +96,7 @@ The sidebar only holds what you use while mirroring: start/stop, volume, quality
 | Start the receiver when PadCast opens | Off |
 | Show PadCast in the notification area | On |
 | Keep running when the window is closed | Off |
-| Tell me about new versions (checks GitHub once a day, **never updates by itself**) | On |
+| Tell me about new versions (checks GitHub once a day, **only installs when you click Update now**) | On |
 | Connect / disconnect sound | On |
 | Live stats above the video | Off |
 | Music mode (song + cover art) | On |

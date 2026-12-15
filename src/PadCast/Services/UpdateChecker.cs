@@ -4,7 +4,7 @@ using PadCast.Core;
 
 namespace PadCast.Services;
 
-/// <summary>Asks GitHub for the latest release. Only reads; never downloads or installs anything.</summary>
+/// <summary>Asks GitHub for the latest release. Only reads; installing is <see cref="UpdateInstaller"/>.</summary>
 public static class UpdateChecker
 {
     public static async Task<ReleaseInfo?> GetLatestAsync(Version current)
@@ -19,5 +19,8 @@ public static class UpdateChecker
 
 public enum UpdateOutcome { UpToDate, Available, Failed }
 
-/// <summary>What "Check now" found. <paramref name="Url"/> is the release page when there is something new.</summary>
-public sealed record UpdateCheckResult(UpdateOutcome Outcome, string Text, string? Url = null);
+/// <summary>
+/// What "Check now" found. <paramref name="Url"/> is the release page when there is something new;
+/// <paramref name="CanInstall"/> says whether PadCast can install it itself.
+/// </summary>
+public sealed record UpdateCheckResult(UpdateOutcome Outcome, string Text, string? Url = null, bool CanInstall = false);

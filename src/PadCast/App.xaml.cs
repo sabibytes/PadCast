@@ -17,11 +17,27 @@ public partial class App : Application
     /// <summary>Started by Windows at sign-in (--autostart): open minimized.</summary>
     public static bool Autostarted { get; private set; }
 
+    /// <summary>This build's version (major.minor.patch).</summary>
+    public static Version Version { get; } = typeof(App).Assembly.GetName().Version is { } v
+        ? new Version(v.Major, v.Minor, Math.Max(0, v.Build))
+        : new Version(0, 0, 0);
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Started by the old version to finish an update: no main window, just swap the files.
+        if (Core.UpdateInstall.ParseApplyArguments(e.Args) is { } apply)
+        {
+            StartupUri = null;
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            base.OnStartup(e);
+            FinishUpdate(apply.InstallDir, apply.ProcessId);
+            return;
+        }
+
         Autostarted = e.Args.Contains(Services.Autostart.Argument);
         ScreenshotMode = e.Args.Contains("--screenshot");
         base.OnStartup(e);
+        if (!ScreenshotMode) CleanUpAfterUpdate();
 
         // "PadCast.exe --screenshot out.png" renders the main window to a PNG and exits.
         // Used by CI to check the UI on a real Windows machine.
@@ -56,6 +72,35 @@ public partial class App : Application
                 timer.Start();
             }
         }
+    }
+
+    private async void FinishUpdate(string installDir, int oldProcessId)
+    {
+        var window = new UpdatingWindow();
+        window.Show();
+        var error = await Services.UpdateInstaller.ApplyAsync(installDir, oldProcessId);
+        window.Close();
+        if (error != null)
+        {
+            MessageBox.Show(
+                "PadCast couldn't finish the update, so your current version stays as it was.\n\n" + error.Message +
+                "\n\nYou can try again later, or download the new version from GitHub.",
+                "PadCast", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        Shutdown();
+    }
+
+    /// <summary>Deletes what an update left behind (the download, the old files) once they're no longer in use.</summary>
+    private static void CleanUpAfterUpdate()
+    {
+        var dir = Services.UpdateInstaller.InstallDir;
+        if (!Core.UpdateInstall.IsComplete(dir)) return;
+        Task.Run(async () =>
+        {
+            // The program that installed this version may still be closing.
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            Core.UpdateInstall.CleanUp(dir);
+        });
     }
 
     private static string? Arg(string[] args, string name) =>

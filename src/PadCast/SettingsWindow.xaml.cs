@@ -20,6 +20,8 @@ public partial class SettingsWindow : Window
 
     /// <summary>Runs an update check from the "Check now" button; returns a message to show.</summary>
     public Func<Task<UpdateCheckResult>>? CheckForUpdatesNow { get; set; }
+    /// <summary>Starts the update in the main window, which shows its progress. Settings saves and closes first.</summary>
+    public Action? InstallUpdateNow { get; set; }
     private string? _releaseUrl;
     public Action? ShowWhatsNew { get; set; }
     public Action<string>? Log { get; set; }
@@ -293,10 +295,16 @@ public partial class SettingsWindow : Window
 
     private async void CheckNow_Click(object sender, RoutedEventArgs e)
     {
-        // After finding a new version, the same button opens its download page.
+        // After finding a new version, the same button installs it (or opens its download page).
         if (_releaseUrl != null)
         {
-            WhatsNew.OpenUrl(_releaseUrl);
+            if (InstallUpdateNow != null)
+            {
+                // Keep what was changed here: save (and close) first, then update.
+                Save_Click(sender, e);
+                if (DialogResult == true) InstallUpdateNow();
+            }
+            else WhatsNew.OpenUrl(_releaseUrl);
             return;
         }
         if (CheckForUpdatesNow == null) return;
@@ -324,7 +332,7 @@ public partial class SettingsWindow : Window
         if (result.Outcome == UpdateOutcome.Available && result.Url != null)
         {
             _releaseUrl = result.Url;
-            CheckNowButton.Content = "Download";
+            CheckNowButton.Content = result.CanInstall ? "Update now" : "Download";
         }
     }
 

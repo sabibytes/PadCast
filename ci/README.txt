@@ -11,6 +11,9 @@ PadCast – AirPlay receiver for Windows
 The iPad and PC must be on the same network, and the PC's network must be set to
 "Private" in Windows settings (not "Public").
 
+Updates: when a new version is out, PadCast offers it. "Update now" downloads it,
+checks it and restarts. Your settings stay. Files you put in this folder yourself stay too.
+
 Keys: F5 start/stop, F11 clean view (for OBS), Esc leave clean view, Ctrl+L log.
 
 More help: https://github.com/sabibytes/PadCast

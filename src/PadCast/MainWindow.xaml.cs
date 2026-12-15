@@ -1087,7 +1087,8 @@ public partial class MainWindow : Window
             if (AppUpdate.ShouldOffer(latest, _version, manual ? null : _settings.SkippedVersion))
             {
                 ShowUpdateBanner(latest);
-                return new(UpdateOutcome.Available, $"PadCast {latest.Version.ToString(3)} is available.", latest.Url);
+                return new(UpdateOutcome.Available, $"PadCast {latest.Version.ToString(3)} is available.", latest.Url,
+                    UpdateInstaller.CanUpdateInPlace(latest));
             }
             return latest.Version > _version
                 ? new(UpdateOutcome.Available, $"PadCast {latest.Version.ToString(3)} is available. You skipped it.", latest.Url)
@@ -1100,24 +1101,141 @@ public partial class MainWindow : Window
         }
     }
 
+    private enum UpdateUi { Offered, Working, Failed }
+
+    private UpdateUi _updateUi;
+    private CancellationTokenSource? _updateCts;
+
     private void ShowUpdateBanner(ReleaseInfo release)
     {
+        if (_updateUi == UpdateUi.Working) return; // already updating
         _offeredRelease = release;
-        UpdateText.Text = $"PadCast {release.Version.ToString(3)} is available. Download it now?";
+        SetUpdateUi(UpdateUi.Offered);
         UpdateBanner.Visibility = Visibility.Visible;
     }
 
-    private void UpdateDownload_Click(object sender, RoutedEventArgs e)
+    private bool CanSelfUpdate => _offeredRelease != null && (UpdateInstaller.CanUpdateInPlace(_offeredRelease) || _demo != null);
+
+    private void SetUpdateUi(UpdateUi ui, string? title = null, string? hint = null)
     {
-        WhatsNew.OpenUrl(_offeredRelease?.Url ?? AppUpdate.ReleasesPage);
-        UpdateBanner.Visibility = Visibility.Collapsed;
+        _updateUi = ui;
+        var version = _offeredRelease?.Version.ToString(3) ?? "";
+        UpdateCloseButton.Visibility = ui == UpdateUi.Working ? Visibility.Collapsed : Visibility.Visible;
+        UpdateProgress.Visibility = ui == UpdateUi.Working ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNowButton.Visibility = ui == UpdateUi.Working ? Visibility.Collapsed : Visibility.Visible;
+        UpdateSecondButton.Visibility = Visibility.Visible;
+        UpdateSecondButton.Margin = ui == UpdateUi.Working ? new Thickness(-10, 0, 0, 0) : new Thickness(6, 0, 0, 0);
+        UpdateHint.Foreground = (Brush)FindResource(ui == UpdateUi.Failed ? "Text" : "Muted");
+        switch (ui)
+        {
+            case UpdateUi.Offered:
+                UpdateText.Text = title ?? $"PadCast {version} is available.";
+                var connected = _status.State is ReceiverState.Connected or ReceiverState.Mirroring;
+                UpdateHint.Text = hint ?? (!CanSelfUpdate ? "Opens the download page in your browser."
+                    : connected ? $"PadCast downloads it and restarts, so {ClientLabel} disconnects for a moment. Your settings stay."
+                    : "PadCast downloads it and restarts. Your settings stay.");
+                UpdateNowButton.Content = CanSelfUpdate ? "Update now" : "Download";
+                UpdateSecondButton.Content = "Skip this version";
+                break;
+            case UpdateUi.Working:
+                UpdateText.Text = title ?? $"Updating to {version}…";
+                UpdateHint.Text = hint ?? "";
+                UpdateSecondButton.Content = "Cancel";
+                break;
+            case UpdateUi.Failed:
+                UpdateText.Text = title ?? "The update didn't finish.";
+                UpdateHint.Text = hint ?? "";
+                UpdateNowButton.Content = "Try again";
+                UpdateSecondButton.Content = "Download from GitHub";
+                break;
+        }
     }
 
-    private void UpdateSkip_Click(object sender, RoutedEventArgs e)
+    private void UpdateNow_Click(object sender, RoutedEventArgs e) => StartUpdate();
+
+    /// <summary>"Update now": download, check, unpack, then hand over to the new version.</summary>
+    public async void StartUpdate()
     {
-        if (_offeredRelease != null) _settings.SkippedVersion = _offeredRelease.Version.ToString(3);
-        TrySaveSettings();
-        UpdateBanner.Visibility = Visibility.Collapsed;
+        var release = _offeredRelease;
+        if (release == null || _updateUi == UpdateUi.Working) return;
+        UpdateBanner.Visibility = Visibility.Visible;
+        if (!UpdateInstaller.CanUpdateInPlace(release))
+        {
+            WhatsNew.OpenUrl(release.Url);
+            UpdateBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        using var cts = _updateCts = new CancellationTokenSource();
+        SetUpdateUi(UpdateUi.Working, hint: "Starting the download…");
+        UpdateProgress.Value = 0;
+        var progress = new Progress<UpdateProgress>(ShowUpdateProgress);
+        Log($"Updating to {release.Version.ToString(3)}: downloading {release.Package!.Url}");
+        try
+        {
+            var exe = await UpdateInstaller.PrepareAsync(release, progress, cts.Token);
+            if (cts.IsCancellationRequested) throw new OperationCanceledException();
+            ShowUpdateProgress(new(UpdateStep.Restarting));
+            Log("Update checked (SHA-256 matches). Restarting into the new version.");
+            UpdateInstaller.Launch(exe);
+            Quit();
+        }
+        catch (OperationCanceledException)
+        {
+            Log("Update cancelled.");
+            SetUpdateUi(UpdateUi.Offered);
+        }
+        catch (Exception ex)
+        {
+            Log("! Update failed: " + ex.Message);
+            SetUpdateUi(UpdateUi.Failed, hint: ex is UpdateException ? ex.Message : "Something went wrong: " + ex.Message);
+        }
+        finally
+        {
+            _updateCts = null;
+        }
+    }
+
+    private void ShowUpdateProgress(UpdateProgress p)
+    {
+        if (_updateUi != UpdateUi.Working) return;
+        const double mb = 1024 * 1024;
+        switch (p.Step)
+        {
+            case UpdateStep.Downloading:
+                UpdateProgress.Value = p.Total > 0 ? (double)p.Done / p.Total : 0;
+                UpdateHint.Text = p.Total > 0 ? $"Downloading… {p.Done / mb:0} of {p.Total / mb:0} MB" : "Downloading…";
+                break;
+            case UpdateStep.Checking:
+                UpdateProgress.Value = 1;
+                UpdateHint.Text = "Checking the download…";
+                break;
+            case UpdateStep.Unpacking:
+                UpdateHint.Text = "Unpacking…";
+                break;
+            case UpdateStep.Restarting:
+                UpdateHint.Text = "Restarting PadCast…";
+                UpdateSecondButton.Visibility = Visibility.Collapsed;
+                break;
+        }
+    }
+
+    private void UpdateSecond_Click(object sender, RoutedEventArgs e)
+    {
+        switch (_updateUi)
+        {
+            case UpdateUi.Working:
+                _updateCts?.Cancel();
+                break;
+            case UpdateUi.Failed:
+                WhatsNew.OpenUrl(_offeredRelease?.Url ?? AppUpdate.ReleasesPage);
+                break;
+            default:
+                if (_offeredRelease != null) _settings.SkippedVersion = _offeredRelease.Version.ToString(3);
+                TrySaveSettings();
+                UpdateBanner.Visibility = Visibility.Collapsed;
+                break;
+        }
     }
 
     private void UpdateLater_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
@@ -1210,6 +1328,22 @@ public partial class MainWindow : Window
             SetLogVisible(true);
             return;
         }
+        if (state.StartsWith("update-", StringComparison.Ordinal))
+        {
+            var demoZip = "https://github.com/" + AppUpdate.Repo + "/releases/download/v0.6.0/" + AppUpdate.PackageName(new Version(0, 6, 0));
+            ShowUpdateBanner(new ReleaseInfo(new Version(0, 6, 0), "v0.6.0", AppUpdate.ReleasesPage, "",
+                new UpdatePackage(AppUpdate.PackageName(new Version(0, 6, 0)), demoZip, 143_003_683, demoZip + ".sha256")));
+            if (state == "update-downloading")
+            {
+                SetUpdateUi(UpdateUi.Working);
+                ShowUpdateProgress(new(UpdateStep.Downloading, 61_400_000, 143_003_683));
+            }
+            else if (state == "update-failed")
+            {
+                SetUpdateUi(UpdateUi.Failed, hint: "The download stopped. Check your internet connection and try again.");
+            }
+            return;
+        }
         if (state == "clash")
         {
             _status.OnProcessStarted();
@@ -1279,6 +1413,7 @@ public partial class MainWindow : Window
         {
             Owner = this,
             CheckForUpdatesNow = () => CheckForUpdatesAsync(manual: true),
+            InstallUpdateNow = () => Dispatcher.BeginInvoke(StartUpdate),
             Log = Log,
             CopyDiagnostics = CopyDiagnosticsAsync,
         };

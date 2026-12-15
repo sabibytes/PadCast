@@ -1,0 +1,18 @@
+<Window x:Class="PadCast.UpdatingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="Assets/PadCast.ico" Title="Updating PadCast" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
+        FontFamily="{StaticResource UiFont}" FontSize="12.5"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel Margin="24,22,28,24">
+    <Image Source="Assets/logo-96.png" Width="44" Height="44" Margin="0,0,16,0" VerticalAlignment="Top"
+           RenderOptions.BitmapScalingMode="HighQuality"/>
+    <StackPanel VerticalAlignment="Center" MaxWidth="320">
+      <TextBlock Text="Updating PadCast" FontSize="16" FontWeight="SemiBold"/>
+      <TextBlock Text="Putting the new version in place. PadCast opens again by itself in a few seconds."
+                 Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+    </StackPanel>
+  </DockPanel>
+</Window>

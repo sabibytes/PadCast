@@ -164,19 +164,21 @@
                     CornerRadius="10" Padding="14,12" Margin="0,10,0,0">
               <StackPanel>
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="5,3" Margin="0,-5,-8,0"
-                          Click="UpdateLater_Click" ToolTip="Not now" VerticalAlignment="Top">
+                  <Button x:Name="UpdateCloseButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}"
+                          Padding="5,3" Margin="0,-5,-8,0" Click="UpdateLater_Click" ToolTip="Not now"
+                          VerticalAlignment="Top" AutomationProperties.Name="Not now">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10"/>
                   </Button>
                   <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="12.5" FontWeight="SemiBold"/>
                 </DockPanel>
-                <TextBlock Text="PadCast never updates itself. Download it when it suits you." FontSize="12"
-                           Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,10"/>
-                <StackPanel Orientation="Horizontal">
-                  <Button Content="Download" Style="{StaticResource AccentButton}" Background="{StaticResource Accent}"
-                          Padding="14,6" Click="UpdateDownload_Click" ToolTip="Opens the release page in your browser"/>
-                  <Button Style="{StaticResource GhostButton}" Content="Skip this version" Click="UpdateSkip_Click"
-                          Margin="6,0,0,0"/>
+                <TextBlock x:Name="UpdateHint" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                           Margin="0,3,0,10"/>
+                <ProgressBar x:Name="UpdateProgress" Visibility="Collapsed" Margin="0,2,0,4" Maximum="1"/>
+                <StackPanel x:Name="UpdateButtons" Orientation="Horizontal">
+                  <Button x:Name="UpdateNowButton" Content="Update now" Style="{StaticResource AccentButton}"
+                          Background="{StaticResource Accent}" Padding="14,6" Click="UpdateNow_Click"/>
+                  <Button x:Name="UpdateSecondButton" Style="{StaticResource GhostButton}" Content="Skip this version"
+                          Click="UpdateSecond_Click" Margin="6,0,0,0"/>
                 </StackPanel>
               </StackPanel>
             </Border>

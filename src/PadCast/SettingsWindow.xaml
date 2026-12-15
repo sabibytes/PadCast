@@ -117,7 +117,7 @@
                 <CheckBox x:Name="UpdatesCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Tell me about new versions"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Tell me about new versions" Style="{StaticResource RowTitle}"/>
-                  <TextBlock Text="Checks GitHub once a day. PadCast never updates itself, it asks you first."
+                  <TextBlock Text="Checks GitHub once a day. PadCast asks before it installs anything."
                              Style="{StaticResource Hint}"/>
                 </StackPanel>
               </DockPanel>
