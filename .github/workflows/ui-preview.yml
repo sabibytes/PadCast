@@ -33,7 +33,11 @@ jobs:
             @('request', 'main', 'request'), @('settings-connection', 'settings:connection', 'devices'),
             @('clash', 'main', 'clash'), @('settings-update', 'settings:general', 'update'),
             @('update-offer', 'main', 'update-offer'), @('update-downloading', 'main', 'update-downloading'),
-            @('update-failed', 'main', 'update-failed')
+            @('update-failed', 'main', 'update-failed'),
+            @('qs-name', 'quickstart:name', ''), @('qs-checks', 'quickstart:checks', ''),
+            @('qs-checks-ok', 'quickstart:checks-ok', ''), @('qs-connect', 'quickstart:connect', ''),
+            @('qs-connect-ask', 'quickstart:connect-ask', ''), @('qs-connect-done', 'quickstart:connect-done', ''),
+            @('qs-done', 'quickstart:done', '')
           )
           foreach ($p in $pages) {
             $png = "$PWD/shots/$($p[0]).png"

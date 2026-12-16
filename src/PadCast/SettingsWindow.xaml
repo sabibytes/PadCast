@@ -521,6 +521,7 @@
                        Text="A free AirPlay receiver for Windows. MIT licensed. Uses UxPlay (GPL-3.0) and GStreamer (LGPL), which keep their own licenses."/>
             <WrapPanel>
               <Button Click="WhatsNew_Click" Margin="0,0,8,8" Content="What's new"/>
+              <Button Click="QuickStart_Click" Margin="0,0,8,8" Content="Quick start guide"/>
               <Button Click="GitHub_Click" Margin="0,0,8,8" Content="GitHub"/>
             </WrapPanel>
             <TextBlock Text="Something not working?" Style="{StaticResource SectionTitle}"/>

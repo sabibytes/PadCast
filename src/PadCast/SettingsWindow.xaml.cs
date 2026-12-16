@@ -24,6 +24,8 @@ public partial class SettingsWindow : Window
     public Action? InstallUpdateNow { get; set; }
     private string? _releaseUrl;
     public Action? ShowWhatsNew { get; set; }
+    /// <summary>Opens the quick start guide once Settings has saved and closed.</summary>
+    public Action? ShowQuickStart { get; set; }
     public Action<string>? Log { get; set; }
 
     public SettingsWindow(ReceiverSettings settings, Version version, string page = "General")
@@ -374,6 +376,13 @@ public partial class SettingsWindow : Window
     }
 
     private void WhatsNew_Click(object sender, RoutedEventArgs e) => ShowWhatsNew?.Invoke();
+
+    private void QuickStart_Click(object sender, RoutedEventArgs e)
+    {
+        // The guide can rename this PC, so keep what was changed here: save (and close) first.
+        Save_Click(sender, e);
+        if (DialogResult == true) ShowQuickStart?.Invoke();
+    }
 
     private void GitHub_Click(object sender, RoutedEventArgs e) => WhatsNew.OpenUrl("https://github.com/" + AppUpdate.Repo);
 

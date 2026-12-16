@@ -19,7 +19,7 @@ using PadCast.Services;
 
 namespace PadCast;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, QuickStartWindow.IHost
 {
     private const int MaxLogLines = 3000;
 
@@ -97,6 +97,8 @@ public partial class MainWindow : Window
             _settings.LastSeenVersion = _version.ToString(3);
             _settings.SeenBadges.AddRange(_badges.Values);
         }
+        // The quick start guide is for new installs; people who used PadCast before know the way.
+        else _settings.QuickStartDone = true;
 
         // Every PC needs its own name: two receivers called "PadCast" confuse iPads (see ReceiverName).
         if (!_settings.UniqueNameChecked && !App.ScreenshotMode)
@@ -215,6 +217,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
         {
             if (_isUpgrade && !App.Autostarted) ShowWhatsNewOnce();
+            if (!_settings.QuickStartDone && !App.Autostarted && IsVisible) ShowQuickStart(this);
             if (_settings.StartReceiverOnLaunch && !_runner.IsRunning && FindUxPlay() != null) StartReceiver();
             if (_settings.CheckForUpdates && AppUpdate.IsCheckDue(_settings.LastUpdateCheckUtc, DateTime.UtcNow))
                 await CheckForUpdatesAsync(manual: false);
@@ -1044,7 +1047,8 @@ public partial class MainWindow : Window
         DevicePrompt.ToolTip = $"{device.Model} {device.Id}".Trim();
         DevicePromptButtons.Visibility = Visibility.Visible;
         DevicePrompt.Visibility = Visibility.Visible;
-        if (IsActive && IsVisible) return;
+        PendingDeviceChanged?.Invoke();
+        if ((IsActive && IsVisible) || OwnedWindows.OfType<QuickStartWindow>().Any(w => w.IsActive)) return;
         // Not looking at PadCast: a Windows notification (from the tray icon) and a flashing taskbar button.
         // Allowing happens in PadCast itself, where you see which device it is.
         _tray?.ShowMessage($"{name} wants to connect",
@@ -1052,7 +1056,9 @@ public partial class MainWindow : Window
         if (IsVisible) Native.Flash(new WindowInteropHelper(this).Handle);
     }
 
-    private void DeviceAllow_Click(object sender, RoutedEventArgs e)
+    private void DeviceAllow_Click(object sender, RoutedEventArgs e) => AllowPendingDevice();
+
+    public void AllowPendingDevice()
     {
         if (_askingAbout is not { } d) return;
         DeviceAccess.Allow(_settings, d);
@@ -1068,9 +1074,12 @@ public partial class MainWindow : Window
         DevicePromptTitle.Text = $"{d.Name} is allowed";
         DevicePromptText.Text = "Choose PadCast in Screen Mirroring on the iPad again.";
         DevicePromptButtons.Visibility = Visibility.Collapsed;
+        PendingDeviceChanged?.Invoke();
     }
 
-    private void DeviceBlock_Click(object sender, RoutedEventArgs e)
+    private void DeviceBlock_Click(object sender, RoutedEventArgs e) => BlockPendingDevice();
+
+    public void BlockPendingDevice()
     {
         if (_askingAbout is not { } d) return;
         DeviceAccess.Block(_settings, d);
@@ -1079,6 +1088,7 @@ public partial class MainWindow : Window
         _askingAbout = null;
         DevicePrompt.Visibility = Visibility.Collapsed;
         CheckRestartNeeded();
+        PendingDeviceChanged?.Invoke();
     }
 
     private void DeviceLater_Click(object sender, RoutedEventArgs e)
@@ -1086,6 +1096,54 @@ public partial class MainWindow : Window
         if (_askingAbout is { } d) _notNow.Add(d.Id);
         _askingAbout = null;
         DevicePrompt.Visibility = Visibility.Collapsed;
+    }
+
+    // ================= Quick start guide =================
+
+    /// <summary>Opens the first-run guide. Finishing or closing it counts as done, so it never opens by itself again.</summary>
+    private void ShowQuickStart(Window owner)
+    {
+        var guide = new QuickStartWindow(this) { Owner = owner };
+        _hotkeys.Suspended = true;
+        try { guide.ShowDialog(); }
+        finally { _hotkeys.Suspended = false; }
+        _settings.QuickStartDone = true;
+        TrySaveSettings();
+    }
+
+    public event Action? PendingDeviceChanged;
+    public KnownDevice? PendingDevice => _askingAbout;
+    public string DeviceName => _settings.DeviceName.Trim();
+    public string ShownName(string deviceName) =>
+        deviceName.Trim() + (_settings.HideHostName ? "" : "@" + Environment.MachineName);
+    public string? UxPlayPath => FindUxPlay();
+    public ReceiverStatus Status => _status;
+    public bool IsRunning => _runner.IsRunning;
+    void QuickStartWindow.IHost.StartReceiver() => StartReceiver();
+    string QuickStartWindow.IHost.KeyName(HotkeyAction action) => KeyName(action);
+
+    public void Rename(string deviceName)
+    {
+        _settings.DeviceName = deviceName.Trim();
+        NameClashCard.Visibility = Visibility.Collapsed;
+        TrySaveSettings();
+        Log($"This PC now shows up as \"{ShownName(_settings.DeviceName)}\" on iPads.");
+        // The name is announced when the receiver starts.
+        if (_runner.IsRunning)
+        {
+            StopReceiver();
+            StartReceiver();
+        }
+        UpdateStatusUi();
+    }
+
+    public void MarkFirewallHandled(string uxplayPath) => _settings.FirewallPromptedFor = uxplayPath;
+
+    public LinkAdvice AssessLink(LinkInfo? link)
+    {
+        if (link != null) _link = link;
+        UpdateConnectionUi();
+        return NetworkAdvice.Assess(link, (QualityPreset)Math.Max(0, QualityCombo.SelectedIndex), _settings.CustomHeight);
     }
 
     // ================= Updates =================
@@ -1315,6 +1373,11 @@ public partial class MainWindow : Window
             case "popout":
                 TogglePopOut();
                 return _popOut;
+            case var q when q.StartsWith("quickstart", StringComparison.Ordinal):
+                var guide = new QuickStartWindow(this) { Owner = this };
+                guide.Show();
+                guide.Demo(q.Length > 11 ? q[11..] : "name");
+                return guide;
             default:
                 return null;
         }
@@ -1436,6 +1499,7 @@ public partial class MainWindow : Window
             CopyDiagnostics = CopyDiagnosticsAsync,
         };
         dlg.ShowWhatsNew = () => ShowWhatsNew(dlg);
+        dlg.ShowQuickStart = () => Dispatcher.BeginInvoke(() => ShowQuickStart(this), DispatcherPriority.Background);
         _hotkeys.Suspended = true;
         bool saved;
         try { saved = dlg.ShowDialog() == true; }

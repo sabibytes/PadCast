@@ -136,6 +136,9 @@ public sealed class ReceiverSettings
     /// <summary>Set once PadCast has given this PC its own receiver name (instead of plain "PadCast").</summary>
     public bool UniqueNameChecked { get; set; }
 
+    /// <summary>The quick start guide was finished or skipped (it opens by itself only on a new install).</summary>
+    public bool QuickStartDone { get; set; }
+
     /// <summary>Last version whose "What's new" the user has seen.</summary>
     public string LastSeenVersion { get; set; } = "";
 
