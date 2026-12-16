@@ -107,7 +107,7 @@ public partial class QuickStartWindow : Window
 
     private void EmphasizeNext(bool on)
     {
-        NextButton.Style = on ? (Style)FindResource("AccentButton") : null;
+        NextButton.Style = (Style)FindResource(on ? "AccentButton" : typeof(Button));
         NextButton.Padding = on ? new Thickness(16, 9, 16, 9) : new Thickness(14, 8, 14, 8);
         NextButton.HorizontalContentAlignment = HorizontalAlignment.Center;
     }
