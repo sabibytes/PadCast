@@ -50,23 +50,31 @@
 | 🏷️ **Real device names** | Shows "iPad Air 13-inch (M3)" instead of "iPad15,5" |
 | 📶 **Network check** | Tells you if your PC's Wi-Fi or cable is good enough for the quality you picked |
 | 🔔 **Lives in the tray** | Icon next to the clock with the receiver state and quick actions. Can keep running when you close the window |
-| 📦 **Nothing to install** | Unzip and run. Everything it needs is included |
+| 🧭 **Quick start guide** | The first time you open PadCast, it checks the firewall and network type, fixes them in one click, and watches your iPad connect |
+| 📦 **Easy to install** | A small installer for your account only (no admin rights), or a zip to unzip and run. Everything it needs is included |
 | ⬆️ **Updates in one click** | When there's a new version, **Update now** downloads it, checks it against the release's SHA-256 and restarts. Your settings stay |
 
 ## 🚀 Get started
 
-1. **[Download the latest release](https://github.com/sabibytes/PadCast/releases/latest)** (`PadCast-<version>-win-x64.zip`).
-2. **Unblock the zip before unzipping:** right-click it → **Properties** → tick **Unblock** → **OK**. Then unzip it anywhere.
-3. Start **`PadCast.exe`** and press **Start**. The first time, allow the Windows Firewall rule when asked.
-4. On your iPad: swipe down from the **top-right corner** → **Screen Mirroring** → **PadCast**.
+1. **[Download the latest release](https://github.com/sabibytes/PadCast/releases/latest)** (`PadCast-<version>-setup-x64.exe`) and run it. It installs PadCast for your account only, with no admin rights, and adds it to the Start menu.
+2. The **quick start guide** opens. It names your PC, checks Windows Firewall and your network type (and fixes them in one click), then starts the receiver.
+3. On your iPad: swipe down from the **top-right corner** → **Screen Mirroring** → your PC's name. Click **Allow** in PadCast.
+
+Or with winget (once the package is published):
+
+```powershell
+winget install sabibytes.PadCast
+```
 
 > [!TIP]
-> **Why unblock?** PadCast is a free hobby project and isn't code-signed, so Windows marks the download as "from the internet" and shows a blue *"Windows protected your PC"* popup when you start it. Unblocking the zip first removes that mark from everything inside, so the popup never appears.
+> **No installer wanted?** Download `PadCast-<version>-win-x64.zip` instead. Right-click it → **Properties** → tick **Unblock** → **OK**, then unzip it anywhere and run `PadCast.exe`. Both versions update themselves.
 >
-> Already unzipped it? Either unblock `PadCast.exe` the same way, or click **More info → Run anyway** when the popup shows. You only need to do this once.
+> If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. PadCast isn't code-signed yet, so Windows doesn't know it. You only see this once.
 
 > [!IMPORTANT]
-> The iPad and PC must be on the **same network**, and the PC's network must be set to **Private** in Windows settings, not Public.
+> The iPad and PC must be on the **same network**, and the PC's network must be set to **Private** in Windows settings, not Public. The quick start guide checks this for you. Open it again in **Settings → About**.
+
+**Uninstall:** Windows Settings → **Apps** → PadCast → **Uninstall**. Your settings stay in `%AppData%\PadCast` in case you come back; delete that folder to remove them too.
 
 ## ⌨️ Shortcuts
 
@@ -129,20 +137,20 @@ Recording runs for the whole session. It can't be paused: UxPlay decides about r
 
 - **Only devices you allow.** The first time an iPad or iPhone connects, PadCast asks *Allow* or *Block*. Until you allow it, it can't mirror. Manage the list in **Settings → Connection**. Turning this off lets anyone on your network mirror to your PC.
 - **PIN for the strongest lock.** A device list stops strangers and accidents, but a device ID can be faked by someone on the same network. A PIN can't: the iPad has to enter it once, and the pairing is cryptographic.
-- **Private networks only.** The firewall rule PadCast adds only lets UxPlay in on networks Windows calls *Private*. On public Wi-Fi nobody can connect.
+- **Private networks only.** The firewall rule PadCast adds only lets UxPlay in on networks Windows calls *Private* (or a work domain). On public Wi-Fi nobody can connect.
 - **No accounts, no tracking.** Nothing is sent anywhere. The only thing PadCast asks the internet is GitHub's "latest release" page (turn it off in Settings), and it never downloads or installs anything by itself.
 - **Up to date UxPlay.** A monthly check opens an issue when UxPlay, the part that talks to the network, has new commits.
 
-**Check a download.** Every release lists the zip's SHA-256 and has a signed build attestation:
+**Check a download.** Every release lists the SHA-256 of the installer and the zip, and has a signed build attestation for both:
 
 ```powershell
-(Get-FileHash PadCast-0.5.1-win-x64.zip).Hash
+(Get-FileHash PadCast-1.0.0-setup-x64.exe).Hash
 ```
 ```bash
-gh attestation verify PadCast-0.5.1-win-x64.zip -R sabibytes/PadCast
+gh attestation verify PadCast-1.0.0-setup-x64.exe -R sabibytes/PadCast
 ```
 
-The second command proves the zip was built by this repository's GitHub Actions from the release tag, not changed afterwards. Found a security problem? See [SECURITY.md](SECURITY.md).
+The second command proves the file was built by this repository's GitHub Actions from the release tag, not changed afterwards. Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## 🔌 Wired connection
 
@@ -212,8 +220,11 @@ Releases are built by GitHub Actions (`.github/workflows/build.yml`):
 2. `ci/bundle-uxplay.sh` copies `uxplay.exe` plus only the GStreamer plugins and DLLs it needs.
 3. `ci/Test-Bundle.ps1` tests that bundle on Windows without MSYS2: every required element must load and `uxplay.exe` must start.
 4. PadCast is published as a self-contained `PadCast.exe` and zipped together with the bundle.
+5. `ci/installer/PadCast.iss` (Inno Setup) turns the same folder into a per-user installer. The workflow installs and uninstalls it to test it.
+6. `ci/New-WingetManifest.ps1` writes the winget manifest files (artifact `winget-manifest`), ready for a pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs).
+7. Code signing through SignPath runs once it's set up; see [`docs/SIGNING.md`](docs/SIGNING.md).
 
-Every push builds the zip as a workflow artifact. Pushing a tag publishes a release:
+Every push builds the zip and the installer as workflow artifacts. Pushing a tag publishes a release:
 
 ```bash
 git tag v0.3.0
@@ -239,7 +250,7 @@ src/PadCast/           WPF app: UI, embedded + pop-out video, process control, v
 whats-new/             "What's new" notes per version (shown in the app and used as release text)
 tests/                 xUnit tests for PadCast.Core
 setup/                 Install-UxPlay.ps1 (UxPlay via MSYS2, for development)
-ci/                    Release build: UxPlay build, bundling, bundle test, notices
+ci/                    Release build: UxPlay build, bundling, bundle test, notices, installer, winget manifest
 .github/workflows/     GitHub Actions: tests, Windows bundle, releases
 ```
 
