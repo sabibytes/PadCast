@@ -188,6 +188,8 @@ public static class UpdateInstaller
             }
         }
 
+        if (last == null) InstallerEntry.SetVersion(installDir, App.Version);
+
         var exe = Path.Combine(installDir, UpdateInstall.ExeName);
         try
         {

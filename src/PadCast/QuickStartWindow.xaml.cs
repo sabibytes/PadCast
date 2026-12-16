@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using PadCast.Core;
 using PadCast.Interop;
 using PadCast.Services;
@@ -133,9 +134,10 @@ public partial class QuickStartWindow : Window
     private void UpdateNameHint()
     {
         var name = NameBox.Text.Trim();
+        PreviewName.Text = name.Length == 0 ? " " : _host.ShownName(name);
         NameHint.Text = name.Length == 0
             ? "This is what your iPad lists under Screen Mirroring."
-            : $"Your iPad lists it as “{_host.ShownName(name)}”. If you use PadCast on more than one PC, give each its own name.";
+            : "If you use PadCast on more than one PC, give each its own name.";
     }
 
     private bool ApplyName()
@@ -170,7 +172,7 @@ public partial class QuickStartWindow : Window
              NetworkProbe.Probe()));
         // The guide covers the firewall, so the main window shouldn't ask about it again on start.
         if (exe != null) _host.MarkFirewallHandled(exe);
-        ShowChecks(FirewallState(firewall, exe), NetworkState(networks), LinkState(_host.AssessLink(link)));
+        ShowChecks(FirewallState(firewall, exe), NetworkState(networks), LinkState(_host.AssessLink(link), link is { Kind: not LinkKind.None }));
         RecheckButton.IsEnabled = true;
         _checking = false;
     }
@@ -221,8 +223,9 @@ public partial class QuickStartWindow : Window
             "Make private");
     }
 
-    private static CheckState LinkState(LinkAdvice a) => new(
-        a.Rating switch { LinkRating.Good => CheckResult.Ok, LinkRating.Fair => CheckResult.Unknown, _ => CheckResult.Problem },
+    // A slow link still connects, so only "no network" is a problem; the rest is advice.
+    private static CheckState LinkState(LinkAdvice a, bool connected = true) => new(
+        a.Rating == LinkRating.Good ? CheckResult.Ok : connected ? CheckResult.Unknown : CheckResult.Problem,
         a.Summary,
         a.Advice ?? "Fast enough for the best quality.");
 
@@ -230,26 +233,32 @@ public partial class QuickStartWindow : Window
     {
         title.Text = s.Title;
         text.Text = s.Text;
-        var checking = s.Text == "Checking…";
-        (glyph.Text, glyph.Foreground, mark.Background) = s.Result switch
+        SetMark(mark, glyph, s.Text == "Checking…" ? Mark.Busy : s.Result switch
         {
-            _ when checking => ("", (Brush)FindResource("Faint"), (Brush)FindResource("Field")),
-            CheckResult.Ok => ("", (Brush)FindResource("Good"), Tint("Good")),
-            CheckResult.Problem => ("", (Brush)FindResource("Danger"), (Brush)FindResource("DangerSoft")),
-            _ => ("", (Brush)FindResource("Warn"), Tint("Warn")),
-        };
+            CheckResult.Ok => Mark.Good,
+            CheckResult.Problem => Mark.Bad,
+            _ => Mark.Warn,
+        });
         if (button == null) return;
         button.Content = s.Action;
         button.Visibility = s.Action != null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>The colour at low strength, for the circle behind a mark.</summary>
-    private Brush Tint(string key)
+    private enum Mark { Busy, Waiting, Good, Warn, Bad }
+
+    /// <summary>A solid status circle: green tick, amber "!", red cross. Busy and waiting stay quiet.</summary>
+    private void SetMark(Border mark, TextBlock glyph, Mark kind)
     {
-        var c = ((SolidColorBrush)FindResource(key)).Color;
-        var brush = new SolidColorBrush(Color.FromArgb(0x2E, c.R, c.G, c.B));
-        brush.Freeze();
-        return brush;
+        (glyph.Text, var fg, var bg) = kind switch
+        {
+            Mark.Good => ("\uE73E", "Bg", "Good"),
+            Mark.Warn => ("\uE8C9", "Bg", "Warn"),
+            Mark.Bad => ("\uE711", "Text", "Danger"),
+            Mark.Waiting => ("\uE916", "AccentText", "AccentSoft"),
+            _ => ("\uE712", "Faint", "Field"),
+        };
+        glyph.Foreground = (Brush)FindResource(fg);
+        mark.Background = (Brush)FindResource(bg);
     }
 
     private void Recheck_Click(object sender, RoutedEventArgs e) => RunChecks();
@@ -314,26 +323,23 @@ public partial class QuickStartWindow : Window
     {
         _live = live;
         var name = ConnectName.Text;
-        var (glyph, color, title, text, primary, secondary) = live switch
+        var (mark, title, text, primary, secondary) = live switch
         {
-            Live.Missing => ("", "Danger", "The receiver is missing",
-                "uxplay.exe isn't next to PadCast. Download the full PadCast release from GitHub.", "Download", null),
-            Live.Stopped => ("", "Warn", "The receiver isn't running", "Start it, then choose " + name + " on your iPad.",
+            Live.Missing => (Mark.Bad, "The receiver is missing",
+                "uxplay.exe isn't next to PadCast. Download the full PadCast release from GitHub.", "Download", (string?)null),
+            Live.Stopped => (Mark.Warn, "The receiver isn't running", $"Start it, then choose {name} on your iPad.",
                 "Start", null),
-            Live.Starting => ("", "Muted", "Starting the receiver…", "This takes a second.", null, null),
-            Live.Waiting => ("", "AccentText", "Waiting for your iPad", $"{name} is ready. Follow the steps above.", null, null),
-            Live.Asking => ("", "Warn", $"{asking} wants to connect",
+            Live.Starting => (Mark.Busy, "Starting the receiver…", "This takes a second.", null, null),
+            Live.Waiting => (Mark.Waiting, "Waiting for your iPad", $"{name} is ready. Follow the steps above.", null, null),
+            Live.Asking => (Mark.Warn, $"{asking} wants to connect",
                 "Allow it if it's yours. Anyone on your network can try to connect.", "Allow", "Block"),
-            Live.Allowed => ("", "Good", $"{asking} is allowed", $"Choose {name} in Screen Mirroring on it once more.",
+            Live.Allowed => (Mark.Good, $"{asking} is allowed", $"Choose {name} in Screen Mirroring on it once more.",
                 null, null),
-            _ => ("", "Good", $"{(connected.Length > 0 ? connected : "Your iPad")} is connected",
+            _ => (Mark.Good, $"{(connected.Length > 0 ? connected : "Your iPad")} is connected",
                 "It works. Click Next for a few tips.", null, null),
         };
-        LiveGlyph.Text = glyph;
-        LiveGlyph.Foreground = (Brush)FindResource(color);
-        LiveMark.Background = live is Live.Starting or Live.Waiting
-            ? (Brush)FindResource(live == Live.Waiting ? "AccentSoft" : "Field")
-            : Tint(color);
+        SetMark(LiveMark, LiveGlyph, mark);
+        Pulse(live == Live.Waiting);
         LiveTitle.Text = title;
         LiveText.Text = text;
         LivePrimary.Content = primary;
@@ -343,6 +349,21 @@ public partial class QuickStartWindow : Window
         LiveButtons.Visibility = primary != null ? Visibility.Visible : Visibility.Collapsed;
         LiveCard.BorderBrush = (Brush)FindResource(live == Live.Connected ? "Good" : live == Live.Asking ? "Warn" : "Line");
         ConnectHelp.Visibility = live is Live.Waiting or Live.Allowed ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>A slow breathing of the waiting mark, so it reads as "listening", not stuck.</summary>
+    private void Pulse(bool on)
+    {
+        if (!on || !SystemParameters.ClientAreaAnimation)
+        {
+            LiveMark.BeginAnimation(OpacityProperty, null);
+            return;
+        }
+        LiveMark.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(1.1))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+        });
     }
 
     private void LivePrimary_Click(object sender, RoutedEventArgs e)

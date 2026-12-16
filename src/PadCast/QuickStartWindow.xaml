@@ -9,15 +9,15 @@
   <Window.Resources>
     <!-- One check or tip: a round status mark, text, and an optional button on the right -->
     <Style x:Key="Mark" TargetType="Border">
-      <Setter Property="Width" Value="28"/>
-      <Setter Property="Height" Value="28"/>
-      <Setter Property="CornerRadius" Value="14"/>
-      <Setter Property="Margin" Value="0,0,14,0"/>
+      <Setter Property="Width" Value="24"/>
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Margin" Value="2,1,16,0"/>
       <Setter Property="VerticalAlignment" Value="Top"/>
       <Setter Property="Background" Value="{StaticResource Field}"/>
     </Style>
     <Style x:Key="MarkGlyph" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontSize" Value="12"/>
       <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="Foreground" Value="{StaticResource Muted}"/>
     </Style>
@@ -116,6 +116,22 @@
         <TextBlock x:Name="NameHint" Style="{StaticResource Hint}" Margin="2,8,0,0"/>
         <TextBlock x:Name="NameError" Style="{StaticResource Hint}" Foreground="{StaticResource Danger}" Margin="2,6,0,0"
                    Text="Enter a name." Visibility="Collapsed"/>
+
+        <!-- What the iPad will show, updated while typing -->
+        <TextBlock Text="On your iPad" Foreground="{StaticResource Faint}" FontSize="11.5" HorizontalAlignment="Center"
+                   Margin="0,30,0,8"/>
+        <Border Width="300" CornerRadius="14" Background="#2A2F3B" Padding="0,12,0,6" HorizontalAlignment="Center"
+                AutomationProperties.Name="Preview of the iPad's Screen Mirroring list">
+          <StackPanel>
+            <TextBlock Text="Screen Mirroring" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center"/>
+            <Border Height="1" Background="#3A4050" Margin="0,11,0,0"/>
+            <DockPanel Margin="16,9,16,6">
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="16" Margin="0,0,12,0"
+                         Foreground="{StaticResource Muted}"/>
+              <TextBlock x:Name="PreviewName" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
 
       <!-- ============ 2. Checks ============ -->

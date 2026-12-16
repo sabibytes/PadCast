@@ -129,6 +129,60 @@ jobs:
           "folder=$env:RUNNER_TEMP/out" >> $env:GITHUB_OUTPUT
           Write-Host ("{0}: {1:N1} MB" -f $name, ((Get-Item "$env:RUNNER_TEMP/$name").Length / 1MB))
 
+      # Per-user installer (Inno Setup): Start menu entry, uninstall, no admin rights. Same files as the zip.
+      - name: Build installer
+        id: setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't install Inno Setup" }
+          }
+          & $iscc /Qp "/DAppVersion=${{ steps.version.outputs.version }}" "/DSourceDir=$env:RUNNER_TEMP\out\PadCast" `
+            "/DOutputDir=$env:RUNNER_TEMP\setup" ci\installer\PadCast.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          $name = "PadCast-${{ steps.version.outputs.version }}-setup-x64.exe"
+          $path = "$env:RUNNER_TEMP\setup\$name"
+          if (-not (Test-Path $path)) { throw "No installer written" }
+          "path=$path" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          Write-Host ("{0}: {1:N1} MB" -f $name, ((Get-Item $path).Length / 1MB))
+
+      # Install silently, check the files and the "Installed apps" entry, then uninstall and check it's gone.
+      - name: Test the installer
+        shell: pwsh
+        run: |
+          $setup = '${{ steps.setup.outputs.path }}'
+          $dir = "$env:LOCALAPPDATA\Programs\PadCast"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F3B2A1E-8C4D-4E5F-9A7B-2D1C0E9F8A61}_is1'
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\setup.log" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup.log"; throw "Setup exited with $($p.ExitCode)" }
+          foreach ($f in 'PadCast.exe', 'uxplay\bin\uxplay.exe', 'unins000.exe') {
+            if (-not (Test-Path "$dir\$f")) { throw "Not installed: $f" }
+          }
+          $entry = Get-ItemProperty $key
+          Write-Host "Installed: $($entry.DisplayName) $($entry.DisplayVersion) in $($entry.InstallLocation)"
+          if ($entry.DisplayVersion -ne '${{ steps.version.outputs.version }}') { throw "Wrong DisplayVersion" }
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PadCast.lnk"
+          if (-not (Test-Path $lnk)) { throw "No Start menu shortcut" }
+          # What an in-app update leaves behind must go too.
+          New-Item -ItemType Directory -Force "$dir\.old-test", "$dir\uxplay\lib\added-by-update" | Out-Null
+          $p = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Uninstall exited with $($p.ExitCode)" }
+          # The uninstaller removes itself from a copy in TEMP; give it a moment.
+          for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
+          if (Test-Path $dir) { Get-ChildItem -Recurse $dir | Select-Object -First 20; throw "Folder left after uninstall" }
+          if (Test-Path $key) { throw "Installed-apps entry left after uninstall" }
+          if (Test-Path $lnk) { throw "Start menu shortcut left after uninstall" }
+          Write-Host "INSTALLER OK"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.zip.outputs.artifact }}-setup
+          path: ${{ steps.setup.outputs.path }}
+          if-no-files-found: error
+
       # GitHub zips artifacts itself, so upload the folder (not our zip) to avoid a zip inside a zip.
       # The download then contains PadCast\PadCast.exe directly, like the release zip.
       - name: UI screenshot
@@ -170,6 +224,26 @@ jobs:
           "$hash *${{ steps.zip.outputs.name }}" | Set-Content '${{ steps.zip.outputs.path }}.sha256' -Encoding ascii -NoNewline
           "sha256=$hash" >> $env:GITHUB_OUTPUT
           Write-Host "SHA-256: $hash"
+          $setupHash = (Get-FileHash -Algorithm SHA256 '${{ steps.setup.outputs.path }}').Hash.ToLowerInvariant()
+          "$setupHash *${{ steps.setup.outputs.name }}" | Set-Content '${{ steps.setup.outputs.path }}.sha256' -Encoding ascii -NoNewline
+          "setup=$setupHash" >> $env:GITHUB_OUTPUT
+          Write-Host "Installer SHA-256: $setupHash"
+
+      # The files for a winget-pkgs pull request (see packaging notes in README). Always built, so they're tested.
+      - name: winget manifest
+        shell: pwsh
+        run: >-
+          ./ci/New-WingetManifest.ps1
+          -Version '${{ steps.version.outputs.version }}'
+          -InstallerUrl 'https://github.com/${{ github.repository }}/releases/download/v${{ steps.version.outputs.version }}/${{ steps.setup.outputs.name }}'
+          -Sha256 '${{ steps.sum.outputs.setup }}'
+          -OutDir "$env:RUNNER_TEMP/winget"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-manifest
+          path: ${{ runner.temp }}/winget
+          if-no-files-found: error
 
       # Signed record (Sigstore) that this exact zip was built by this workflow from this commit.
       # Check with: gh attestation verify <zip> -R sabibytes/PadCast
@@ -177,7 +251,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ steps.zip.outputs.path }}
+          subject-path: |
+            ${{ steps.zip.outputs.path }}
+            ${{ steps.setup.outputs.path }}
 
       # Release text = download instructions + whats-new/<version>.md (the same notes the app shows),
       # with its image paths turned into links to the pictures in this tag of the repository.
@@ -188,21 +264,25 @@ jobs:
         run: |
           $v = '${{ steps.version.outputs.version }}'
           $body = @"
-          **Download ``${{ steps.zip.outputs.name }}``, unzip it, and run ``PadCast\PadCast.exe``.**
-          Nothing else to install. Windows 10/11, 64-bit.
+          **Download ``${{ steps.setup.outputs.name }}`` and run it.** It installs PadCast for you only (no admin
+          rights needed), adds it to the Start menu, and can be removed in Windows Settings → Apps.
+          Windows 10/11, 64-bit.
 
-          💡 To skip the "Windows protected your PC" popup: before unzipping, right-click the zip →
-          **Properties** → tick **Unblock** → **OK**.
+          No installer wanted? Download ``${{ steps.zip.outputs.name }}``, unzip it anywhere and run ``PadCast\PadCast.exe``.
+          Both update themselves from inside PadCast.
+
+          💡 If Windows shows "Windows protected your PC": click **More info** → **Run anyway**.
 
           Then on your iPad/iPhone: Control Center → Screen Mirroring → PadCast.
 
           <details><summary>Check the download</summary>
 
-          SHA-256: ``${{ steps.sum.outputs.sha256 }}``
+          SHA-256 of ``${{ steps.setup.outputs.name }}``: ``${{ steps.sum.outputs.setup }}``
+          SHA-256 of ``${{ steps.zip.outputs.name }}``: ``${{ steps.sum.outputs.sha256 }}``
 
-          In PowerShell: ``(Get-FileHash ${{ steps.zip.outputs.name }}).Hash`` must show the same value.
-          To prove it was built by this repository's GitHub Actions from this tag:
-          ``gh attestation verify ${{ steps.zip.outputs.name }} -R ${{ github.repository }}``
+          In PowerShell: ``(Get-FileHash <file>).Hash`` must show the same value.
+          To prove a file was built by this repository's GitHub Actions from this tag:
+          ``gh attestation verify <file> -R ${{ github.repository }}``
 
           </details>
 
@@ -226,6 +306,8 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
+            ${{ steps.setup.outputs.path }}
+            ${{ steps.setup.outputs.path }}.sha256
             ${{ steps.zip.outputs.path }}
             ${{ steps.zip.outputs.path }}.sha256
           generate_release_notes: true
