@@ -92,6 +92,7 @@ public partial class QuickStartWindow : Window
         StepText.Text = $"Step {page + 1} of {_pages.Length}: {Titles[page]}";
         BackButton.Visibility = page == 0 ? Visibility.Hidden : Visibility.Visible;
         NextButton.Content = page == _pages.Length - 1 ? "Done" : "Next";
+        EmphasizeNext(page != 2);
         SkipButton.Visibility = page == _pages.Length - 1 ? Visibility.Hidden : Visibility.Visible;
 
         if (_frozen) return;
@@ -102,6 +103,13 @@ public partial class QuickStartWindow : Window
             if (!_host.IsRunning && _host.UxPlayPath != null) _host.StartReceiver();
             UpdateLive();
         }
+    }
+
+    private void EmphasizeNext(bool on)
+    {
+        NextButton.Style = on ? (Style)FindResource("AccentButton") : null;
+        NextButton.Padding = on ? new Thickness(16, 9, 16, 9) : new Thickness(14, 8, 14, 8);
+        NextButton.HorizontalContentAlignment = HorizontalAlignment.Center;
     }
 
     private void Next_Click(object sender, RoutedEventArgs e)
@@ -339,6 +347,8 @@ public partial class QuickStartWindow : Window
                 "It works. Click Next for a few tips.", null, null),
         };
         SetMark(LiveMark, LiveGlyph, mark);
+        // While the iPad isn't connected yet, the card's own button is the thing to press, not Next.
+        EmphasizeNext(live == Live.Connected);
         Pulse(live == Live.Waiting);
         LiveTitle.Text = title;
         LiveText.Text = text;

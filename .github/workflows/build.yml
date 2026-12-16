@@ -106,8 +106,7 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           -o "$env:RUNNER_TEMP/out/PadCast"
 
-      - name: Assemble zip
-        id: zip
+      - name: Assemble folder
         shell: pwsh
         run: |
           $dir = "$env:RUNNER_TEMP/out/PadCast"
@@ -117,6 +116,59 @@ jobs:
           $commit = (Get-Content "$env:RUNNER_TEMP/uxplay-bundle/licenses/uxplay-commit.txt").Trim()
           (Get-Content ci/THIRD-PARTY-NOTICES.txt -Raw).Replace('{UXPLAY_COMMIT}', $commit) |
             Set-Content "$dir/THIRD-PARTY-NOTICES.txt" -NoNewline
+
+      # ---- Code signing (SignPath Foundation, free for open source). Skipped until the repository has the
+      # SIGNPATH_ORGANIZATION_ID variable and the SIGNPATH_API_TOKEN secret; see docs/SIGNING.md.
+      - name: Collect the programs to sign
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $from = "$env:RUNNER_TEMP/out/PadCast"
+          $to = "$env:RUNNER_TEMP/to-sign/app"
+          New-Item -ItemType Directory -Force "$to/uxplay/bin" | Out-Null
+          Copy-Item "$from/PadCast.exe" "$to/"
+          Copy-Item "$from/uxplay/bin/uxplay.exe" "$to/uxplay/bin/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: unsigned-app
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        with:
+          name: unsigned-app
+          path: ${{ runner.temp }}/to-sign/app
+          if-no-files-found: error
+
+      - name: Sign PadCast.exe and uxplay.exe
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: PadCast
+          signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-signing' || 'test-signing' }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          # Release signing waits for a person to approve it on signpath.io.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signed/app
+
+      - name: Use the signed programs
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          foreach ($f in 'PadCast.exe', 'uxplay/bin/uxplay.exe') {
+            Copy-Item -Force "$env:RUNNER_TEMP/signed/app/$f" "$env:RUNNER_TEMP/out/PadCast/$f"
+            $sig = Get-AuthenticodeSignature "$env:RUNNER_TEMP/out/PadCast/$f"
+            Write-Host "$f : $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if (-not $sig.SignerCertificate) { throw "$f came back unsigned" }
+            if ($env:GITHUB_REF -like 'refs/tags/v*' -and $sig.Status -ne 'Valid') { throw "$f: signature $($sig.Status)" }
+          }
+
+      - name: Zip
+        id: zip
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/out/PadCast"
           # The in-app updater only installs a zip with this layout (UpdateInstall.IsComplete).
           foreach ($f in 'PadCast.exe', 'uxplay/bin/uxplay.exe') {
             if (-not (Test-Path "$dir/$f")) { throw "The zip would be missing $f" }
@@ -148,6 +200,46 @@ jobs:
           "path=$path" >> $env:GITHUB_OUTPUT
           "name=$name" >> $env:GITHUB_OUTPUT
           Write-Host ("{0}: {1:N1} MB" -f $name, ((Get-Item $path).Length / 1MB))
+
+      - name: Collect the installer to sign
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/to-sign/setup" | Out-Null
+          Copy-Item '${{ steps.setup.outputs.path }}' "$env:RUNNER_TEMP/to-sign/setup/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: unsigned-setup
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        with:
+          name: unsigned-setup
+          path: ${{ runner.temp }}/to-sign/setup
+          if-no-files-found: error
+
+      - name: Sign the installer
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: PadCast
+          signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-signing' || 'test-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signed/setup
+
+      - name: Use the signed installer
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $name = '${{ steps.setup.outputs.name }}'
+          Copy-Item -Force "$env:RUNNER_TEMP/signed/setup/$name" '${{ steps.setup.outputs.path }}'
+          $sig = Get-AuthenticodeSignature '${{ steps.setup.outputs.path }}'
+          Write-Host "$name : $($sig.Status) $($sig.SignerCertificate.Subject)"
+          if (-not $sig.SignerCertificate) { throw "The installer came back unsigned" }
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $sig.Status -ne 'Valid') { throw "Installer signature: $($sig.Status)" }
 
       # Install silently, check the files and the "Installed apps" entry, then uninstall and check it's gone.
       - name: Test the installer
