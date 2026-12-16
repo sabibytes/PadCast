@@ -152,6 +152,17 @@ gh attestation verify PadCast-1.0.0-setup-x64.exe -R sabibytes/PadCast
 
 The second command proves the file was built by this repository's GitHub Actions from the release tag, not changed afterwards. Found a security problem? See [SECURITY.md](SECURITY.md).
 
+### Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) (once the project is approved; see [`docs/SIGNING.md`](docs/SIGNING.md)).
+
+- Committers and reviewers: [sabibytes](https://github.com/sabibytes)
+- Approvers: [sabibytes](https://github.com/sabibytes)
+
+Only `PadCast.exe`, `uxplay.exe` and the installer, built by this repository's GitHub Actions, are signed.
+
+**Privacy:** PadCast doesn't send information to other networked systems unless you ask it to. The only exceptions: if *Tell me about new versions* is on, it asks GitHub once a day for the latest release, and when you click **Update now** it downloads that release from GitHub. Mirroring stays on your local network.
+
 ## 🔌 Wired connection
 
 AirPlay can't run over the USB cable, but it runs fine over Ethernet. Plug a **USB-C Ethernet adapter** into the iPad and connect it to the same router or switch as your PC. That's the most stable setup, especially for the Native preset.
