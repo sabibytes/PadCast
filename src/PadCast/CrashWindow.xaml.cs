@@ -29,7 +29,7 @@ public partial class CrashWindow : Window
         if (happenedBefore)
         {
             TitleText.Text = "PadCast closed unexpectedly last time";
-            LeadText.Text = "Sorry about that. If you report it, it can be fixed in the next version.";
+            LeadText.Text = "Your settings are saved. Reporting it helps fix it in the next version.";
             CloseButton.Content = "Not now";
             RestartButton.Visibility = Visibility.Collapsed;
         }

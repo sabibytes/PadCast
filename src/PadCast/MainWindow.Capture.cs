@@ -137,18 +137,47 @@ public partial class MainWindow
         catch (Exception) { /* network drive or gone: nothing to check */ }
     }
 
-    private void OnRecordingSaved(string file, DateTime start)
+    private async void OnRecordingSaved(string file, DateTime start)
     {
         long size = 0;
         try { size = new FileInfo(file).Length; } catch (Exception) { }
         var length = RecordingTracker.FormatDuration(DateTime.Now - start);
+        var device = _recordingDevice;
+        _recordingDevice = null;
         if (size < 16 * 1024)
         {
             Log($"Recording {Path.GetFileName(file)} is empty (the iPad sent no video).");
             return;
         }
+        file = await GiveFriendlyName(file, start, device);
         Log($"Recording saved: {file} ({length}, {RecordingTracker.FormatSize(size)})");
         ShowToast($"Recording saved, {length}. Click to show it.", success: true, path: file);
+        _recordingsWindow?.Refresh();
+    }
+
+    /// <summary>
+    /// Renames UxPlay's "PadCast_2026-12-15_18-20-04.1.H265.AAC.mp4" to "2026-12-15 18-20 iPad Air.mp4".
+    /// UxPlay may still be closing the file, so it tries a few times; on failure the file keeps its name.
+    /// </summary>
+    private async Task<string> GiveFriendlyName(string file, DateTime start, string? device)
+    {
+        if (!RecordingLibrary.IsRawName(file) || Path.GetDirectoryName(file) is not { } dir) return file;
+        var name = RecordingLibrary.FriendlyName(start, device, Path.GetExtension(file).ToLowerInvariant());
+        foreach (var wait in new[] { 300, 700, 1500, 3000, 6000 })
+        {
+            await Task.Delay(wait);
+            try
+            {
+                var target = RecordingLibrary.FreePath(dir, name, File.Exists);
+                File.Move(file, target);
+                return target;
+            }
+            catch (FileNotFoundException) { return file; }
+            catch (IOException) { /* still open: try again */ }
+            catch (UnauthorizedAccessException) { /* still open: try again */ }
+        }
+        Log($"Couldn't rename {Path.GetFileName(file)}, it keeps its name.");
+        return file;
     }
 
     private void RecordingPill_Click(object sender, RoutedEventArgs e)
@@ -156,7 +185,7 @@ public partial class MainWindow
         if (_recording.CurrentFile is { } f) ShowInExplorer(f);
     }
 
-    private static void ShowInExplorer(string path)
+    internal static void ShowInExplorer(string path)
     {
         if (File.Exists(path))
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });

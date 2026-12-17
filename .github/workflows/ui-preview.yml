@@ -39,6 +39,7 @@ jobs:
             @('qs-connect-ask', 'quickstart:connect-ask', ''), @('qs-connect-done', 'quickstart:connect-done', ''),
             @('qs-done', 'quickstart:done', ''),
             @('crash', 'crash', ''), @('crash-before', 'crash-before', ''), @('receiver-failed', 'main', 'receiver-failed'),
+            @('recordings', 'recordings', ''), @('recordings-empty', 'recordings-empty', ''),
             @('support', 'main', 'support')
           )
           foreach ($p in $pages) {

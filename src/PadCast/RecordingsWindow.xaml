@@ -1,0 +1,172 @@
+<Window x:Class="PadCast.RecordingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:PadCast"
+        Icon="Assets/PadCast.ico" Title="Recordings – PadCast" Width="680" Height="620" MinWidth="480" MinHeight="340"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
+        FontFamily="{StaticResource UiFont}" FontSize="12.5"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+        WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Visible"/>
+
+    <!-- Small square icon button used for the actions on each row -->
+    <Style x:Key="RowAction" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Background" Value="{StaticResource FieldHover}"/>
+          <Setter Property="Foreground" Value="{StaticResource Text}"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="RecordingItem" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Margin" Value="0,0,0,2"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                    CornerRadius="10" Padding="{TemplateBinding Padding}">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Panel}"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Card}"/>
+              </Trigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="IsSelected" Value="True"/>
+                  <Condition Property="IsKeyboardFocusWithin" Value="True"/>
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource LineStrong}"/>
+              </MultiTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <DataTemplate x:Key="RecordingTemplate" DataType="{x:Type local:RecordingRow}">
+      <DockPanel>
+        <!-- Thumbnail with the length in the corner, like a video site -->
+        <Grid DockPanel.Dock="Left" Width="128" Height="72" Margin="0,0,14,0">
+          <Border CornerRadius="7" Background="{StaticResource Stage}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                  ClipToBounds="True">
+            <Grid>
+              <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="20" Foreground="{StaticResource Faint}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Border CornerRadius="6">
+                <Border.Background>
+                  <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                </Border.Background>
+              </Border>
+            </Grid>
+          </Border>
+          <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,5,5" CornerRadius="4"
+                  Background="#D90B0D12" Padding="5,1,5,2"
+                  Visibility="{Binding HasBadge, Converter={StaticResource Visible}}">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="6" Height="6" Fill="{StaticResource Danger}" Margin="0,1,5,0" VerticalAlignment="Center"
+                       Visibility="{Binding IsLive, Converter={StaticResource Visible}}"/>
+              <TextBlock Text="{Binding Badge}" FontSize="11" Foreground="{StaticResource Text}"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+          <Button Style="{StaticResource RowAction}" Click="Play_Click" ToolTip="Play (Enter)"
+                  AutomationProperties.Name="Play" IsEnabled="{Binding IsDone}">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="13"/>
+          </Button>
+          <Button Style="{StaticResource RowAction}" Click="Show_Click" ToolTip="Show in folder"
+                  AutomationProperties.Name="Show in folder">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="13"/>
+          </Button>
+          <Button Style="{StaticResource RowAction}" Click="Rename_Click" ToolTip="Rename (F2)"
+                  AutomationProperties.Name="Rename" IsEnabled="{Binding IsDone}">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE8AC;" FontSize="13"/>
+          </Button>
+          <Button Style="{StaticResource RowAction}" Click="Delete_Click" ToolTip="Move to the Recycle Bin (Del)"
+                  AutomationProperties.Name="Delete" IsEnabled="{Binding IsDone}">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="13"/>
+          </Button>
+        </StackPanel>
+
+        <StackPanel VerticalAlignment="Center">
+          <Grid>
+            <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding FileName}"/>
+            <TextBox x:Name="RenameBox" Text="{Binding Title, Mode=OneWay}" FontSize="13" Padding="6,3" Margin="-7,-4,0,-4"
+                     Visibility="{Binding IsRenaming, Converter={StaticResource Visible}}"
+                     KeyDown="RenameBox_KeyDown" LostKeyboardFocus="RenameBox_LostFocus"
+                     IsVisibleChanged="RenameBox_IsVisibleChanged" AutomationProperties.Name="New name"/>
+          </Grid>
+          <TextBlock Text="{Binding Details}" Foreground="{Binding DetailsBrush}" Margin="0,5,0,0"
+                     TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+            BorderThickness="0,0,0,1" Padding="22,16,16,16">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Click="OpenFolder_Click" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="13" Margin="0,0,8,0"/>
+            <TextBlock Text="Open folder"/>
+          </StackPanel>
+        </Button>
+        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+          <TextBlock Text="Recordings" Style="{StaticResource PageTitle}" FontSize="22" Margin="0"/>
+          <TextBlock x:Name="SummaryText" Foreground="{StaticResource Muted}" Margin="0,3,0,0"
+                     TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+            BorderThickness="0,1,0,0" Padding="22,10,16,10">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Click="Close_Click" MinWidth="90"
+                HorizontalContentAlignment="Center" Padding="14,8"/>
+        <TextBlock x:Name="FooterText" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0"
+                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <ListBox x:Name="List" Background="Transparent" BorderThickness="0" Padding="12,10,12,10"
+               ItemContainerStyle="{StaticResource RecordingItem}" ItemTemplate="{StaticResource RecordingTemplate}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel"
+               MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown"
+               AutomationProperties.Name="Recordings"/>
+
+      <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="360"
+                  Visibility="Collapsed">
+        <Border Width="56" Height="56" CornerRadius="28" Background="{StaticResource Card}" HorizontalAlignment="Center">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="22" Foreground="{StaticResource Muted}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <TextBlock Text="No recordings yet" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"
+                   Margin="0,14,0,0" FontFamily="{StaticResource DisplayFont}"/>
+        <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="18"
+                   Margin="0,6,0,0"
+                   Text="Turn on Record to MP4 in the main window, then connect your iPad. Every connection is saved here as its own video."/>
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</Window>

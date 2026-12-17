@@ -49,6 +49,12 @@ public partial class MainWindow
                     happenedBefore: page == "crash-before");
                 crash.Show();
                 return crash;
+            case "recordings":
+            case "recordings-empty":
+                var list = new RecordingsWindow(_settings.RecordingFolder, () => null) { Owner = this };
+                list.ShowDemo(empty: page == "recordings-empty");
+                list.Show();
+                return list;
             case "popout":
                 TogglePopOut();
                 return _popOut;

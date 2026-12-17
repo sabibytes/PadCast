@@ -164,9 +164,16 @@ public partial class MainWindow
 
     private void OpenRecordings_Click(object sender, RoutedEventArgs e)
     {
-        var folder = _settings.RecordingFolder.Trim();
-        if (folder.Length == 0) return;
-        Directory.CreateDirectory(folder);
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+        if (_settings.RecordingFolder.Trim().Length == 0) return;
+        if (_recordingsWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        _recordingsWindow = new RecordingsWindow(_settings.RecordingFolder.Trim(),
+            () => _recording.CurrentFile is { } f && _recording.StartedAt is { } s ? (f, s) : null) { Owner = this };
+        _recordingsWindow.Closed += (_, _) => _recordingsWindow = null;
+        _recordingsWindow.Show();
     }
 }

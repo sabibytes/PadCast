@@ -52,7 +52,7 @@
               </StackPanel>
             </Button>
             <Button Style="{StaticResource FooterButton}" Click="OpenRecordings_Click"
-                    ToolTip="Open the folder with your recordings">
+                    ToolTip="Play, rename or delete your recordings">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="13" Margin="0,0,6,0"/>
                 <TextBlock Text="Recordings"/>

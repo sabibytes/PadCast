@@ -41,6 +41,9 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
     private readonly RecordingTracker _recording = new();
     private DateTime _diskCheckedAt;
     private bool _diskWarned;
+    /// <summary>The device being recorded, for the file name.</summary>
+    private string? _recordingDevice;
+    private RecordingsWindow? _recordingsWindow;
     private readonly Version _version;
     private readonly bool _isUpgrade;
     private readonly Dictionary<Ellipse, string> _badges;
@@ -130,7 +133,13 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
             (_, _) => HideToast(), Dispatcher) { IsEnabled = false };
         _stats.Updated += UpdateStatsText;
         _recording.Saved += OnRecordingSaved;
-        _recording.Changed += () => { UpdateRecordingUi(); UpdateStatusUi(); };
+        _recording.Changed += () =>
+        {
+            if (_recording.CurrentFile != null) _recordingDevice = ClientLabel;
+            UpdateRecordingUi();
+            UpdateStatusUi();
+            _recordingsWindow?.Refresh();
+        };
 
         _runner.OutputLine += line => _pendingLines.Enqueue(line);
         _runner.Exited += code => Dispatcher.BeginInvoke(() => OnReceiverExited(code));
