@@ -49,7 +49,11 @@ jobs:
             if ($p[2]) { $argv += @('--demo', $p[2]) }
             $proc = Start-Process out/PadCast.exe -ArgumentList $argv -PassThru
             if (-not $proc.WaitForExit(60000)) { Stop-Process -Id $proc.Id -Force; Write-Host "TIMEOUT $($p[0])"; continue }
-            if (-not (Test-Path $png)) { Write-Host "MISSING $($p[0])"; continue }
+            if (-not (Test-Path $png)) {
+              Write-Host "MISSING $($p[0])"
+              if (Test-Path "$png.error.txt") { Get-Content "$png.error.txt" | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" } }
+              continue
+            }
             Write-Host "----- BEGIN SCREENSHOT BASE64 $($p[0]) -----"
             [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)) -split '(.{1,4000})' | Where-Object { $_ } | ForEach-Object { Write-Host $_ }
             Write-Host "----- END SCREENSHOT BASE64 $($p[0]) -----"

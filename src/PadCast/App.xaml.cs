@@ -58,6 +58,11 @@ public partial class App : Application
         if (i >= 0 && i + 1 < e.Args.Length)
         {
             var path = Path.GetFullPath(e.Args[i + 1]);
+            // Fail loudly, but leave the reason next to the picture for the CI log.
+            DispatcherUnhandledException += (_, args) =>
+            {
+                try { File.WriteAllText(path + ".error.txt", args.Exception.ToString()); } catch (IOException) { }
+            };
             Activated += OnFirstActivated;
 
             void OnFirstActivated(object? sender, EventArgs _)
