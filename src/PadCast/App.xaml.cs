@@ -1,4 +1,7 @@
+using System.Diagnostics;
 using System.IO;
+using PadCast.Core;
+using PadCast.Services;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -36,7 +39,18 @@ public partial class App : Application
         Autostarted = e.Args.Contains(Services.Autostart.Argument);
         ScreenshotMode = e.Args.Contains("--screenshot");
         base.OnStartup(e);
-        if (!ScreenshotMode) CleanUpAfterUpdate();
+        if (!ScreenshotMode)
+        {
+            CleanUpAfterUpdate();
+            // CI screenshots should fail loudly instead.
+            DispatcherUnhandledException += OnUiCrash;
+            AppDomain.CurrentDomain.UnhandledException += OnBackgroundCrash;
+            TaskScheduler.UnobservedTaskException += (_, args) =>
+            {
+                CrashLog.Write(CrashLog.Build(args.Exception, null, null, null), pending: false);
+                args.SetObserved();
+            };
+        }
 
         // "PadCast.exe --screenshot out.png" renders the main window to a PNG and exits.
         // Used by CI to check the UI on a real Windows machine.
@@ -73,6 +87,59 @@ public partial class App : Application
         }
 
         new MainWindow().Show();
+    }
+
+    private bool _crashing;
+
+    /// <summary>
+    /// Something in PadCast's own code failed. Its state can't be trusted any more, so say so, offer a
+    /// pre-filled report, and close (or restart) cleanly, stopping the receiver.
+    /// </summary>
+    private void OnUiCrash(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
+        if (_crashing) return; // a second failure while handling the first
+        _crashing = true;
+        var main = MainWindow as PadCast.MainWindow;
+        string report;
+        try
+        {
+            (ReceiverSettings? settings, IReadOnlyList<string>? log, string? client) = main?.CrashContext() ?? default;
+            report = CrashLog.Build(e.Exception, settings, log, client);
+        }
+        catch (Exception)
+        {
+            report = CrashLog.Build(e.Exception, null, null, null);
+        }
+        CrashLog.Write(report, pending: false);
+
+        var restart = false;
+        try
+        {
+            var window = new CrashWindow(report, happenedBefore: false);
+            window.ShowDialog();
+            restart = window.RestartRequested;
+        }
+        catch (Exception)
+        {
+            // Can't even show the window: keep the report for the next start.
+            CrashLog.Write(report, pending: true);
+        }
+
+        try { main?.QuitNow(); } catch (Exception) { /* closing anyway */ }
+        if (restart && Environment.ProcessPath is { } exe)
+        {
+            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }); }
+            catch (Exception) { /* the user can start it again */ }
+        }
+        Shutdown();
+    }
+
+    /// <summary>A failure off the UI thread ends the process right away; keep it for the next start.</summary>
+    private static void OnBackgroundCrash(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception ex)
+            CrashLog.Write(CrashLog.Build(ex, null, null, null), pending: true);
     }
 
     private async void FinishUpdate(string installDir, int oldProcessId)

@@ -37,7 +37,8 @@ jobs:
             @('qs-name', 'quickstart:name', ''), @('qs-checks', 'quickstart:checks', ''),
             @('qs-checks-ok', 'quickstart:checks-ok', ''), @('qs-connect', 'quickstart:connect', ''),
             @('qs-connect-ask', 'quickstart:connect-ask', ''), @('qs-connect-done', 'quickstart:connect-done', ''),
-            @('qs-done', 'quickstart:done', '')
+            @('qs-done', 'quickstart:done', ''),
+            @('crash', 'crash', ''), @('crash-before', 'crash-before', ''), @('receiver-failed', 'main', 'receiver-failed')
           )
           foreach ($p in $pages) {
             $png = "$PWD/shots/$($p[0]).png"

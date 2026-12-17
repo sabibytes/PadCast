@@ -40,6 +40,15 @@ public partial class MainWindow
                 var notes = new WhatsNewWindow(latest.Version, latest.Markdown) { Owner = this };
                 notes.Show();
                 return notes;
+            case "crash":
+            case "crash-before":
+                Exception sample;
+                try { throw new InvalidOperationException("Demo crash for the screenshot", new System.IO.IOException("The file is in use.")); }
+                catch (Exception ex) { sample = ex; }
+                var crash = new CrashWindow(CrashLog.Build(sample, _settings, LogList.Items.Cast<string>().ToList(), null),
+                    happenedBefore: page == "crash-before");
+                crash.Show();
+                return crash;
             case "popout":
                 TogglePopOut();
                 return _popOut;
@@ -93,6 +102,12 @@ public partial class MainWindow
             {
                 SetUpdateUi(UpdateUi.Failed, hint: "The download stopped. Check your internet connection and try again.");
             }
+            return;
+        }
+        if (state == "receiver-failed")
+        {
+            Log("! UxPlay stopped unexpectedly (exit code -1073741819).");
+            ShowReceiverFailed(-1073741819);
             return;
         }
         if (state == "clash")

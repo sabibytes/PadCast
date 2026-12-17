@@ -160,6 +160,35 @@
               </StackPanel>
             </Border>
 
+            <Border x:Name="ReceiverFailedCard" Visibility="Collapsed" Background="{StaticResource Card}"
+                    BorderBrush="{StaticResource Danger}" BorderThickness="1"
+                    CornerRadius="10" Padding="14,12" Margin="0,10,0,0">
+              <StackPanel>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="5,3" Margin="0,-5,-8,0"
+                          Click="ReceiverFailedClose_Click" ToolTip="Close" VerticalAlignment="Top"
+                          AutomationProperties.Name="Close">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10"/>
+                  </Button>
+                  <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource Danger}"
+                             FontSize="13" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                  <TextBlock Text="The receiver keeps stopping" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"/>
+                </DockPanel>
+                <TextBlock x:Name="ReceiverFailedText" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                           Margin="0,3,0,10" LineHeight="17"/>
+                <WrapPanel>
+                  <Button Style="{StaticResource AccentButton}" Background="{StaticResource Accent}" Padding="14,6"
+                          Margin="0,0,8,0" Click="ReceiverFailedReport_Click">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;" FontSize="12" Margin="0,0,7,0"/>
+                      <TextBlock Text="Report it"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Content="Try again" Padding="14,6" Click="ReceiverFailedRetry_Click"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
             <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="{StaticResource AccentSoft}"
                     CornerRadius="10" Padding="14,12" Margin="0,10,0,0">
               <StackPanel>

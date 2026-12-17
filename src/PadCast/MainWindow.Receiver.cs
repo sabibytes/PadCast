@@ -88,6 +88,7 @@ public partial class MainWindow
             return;
         }
 
+        ReceiverFailedCard.Visibility = Visibility.Collapsed;
         _windowTimer.IsEnabled = _settings.EmbedVideo && !_settings.ObsRtpOutput;
         _volumeTimer.IsEnabled = _settings.AudioEnabled;
         _tickTimer.IsEnabled = true;
@@ -145,6 +146,7 @@ public partial class MainWindow
         }
         Log("! It keeps stopping, so PadCast leaves it off. Check the lines above. " +
             "Renderer problem? Try Direct3D 11 in Settings > Video. Missing GStreamer files? Re-download PadCast.");
+        ShowReceiverFailed(exitCode.Value);
     }
 
     /// <summary>
