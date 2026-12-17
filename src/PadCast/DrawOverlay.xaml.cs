@@ -112,7 +112,7 @@ public partial class DrawOverlay : Window
 
     private void ApplyTool()
     {
-        if (Ink == null || PenTool == null) return;
+        if (Ink == null || HighlighterTool == null || EraserTool == null) return; // still loading the XAML
         if (EraserTool.IsChecked == true)
         {
             Ink.EditingMode = InkCanvasEditingMode.EraseByStroke;
