@@ -29,6 +29,7 @@ public partial class DrawOverlay : Window
     private readonly List<(StrokeCollection Added, StrokeCollection Removed)> _history = [];
     private bool _undoing;
     private Color _color = Palette[0].Color;
+    private Rect _placed = Rect.Empty;
 
     /// <summary>The element the overlay covers (the video).</summary>
     public FrameworkElement Target => _target;
@@ -65,7 +66,7 @@ public partial class DrawOverlay : Window
         _host.LocationChanged += Follow;
         _host.SizeChanged += Follow;
         _host.StateChanged += Follow;
-        _target.SizeChanged += Follow;
+        _target.LayoutUpdated += Follow;
         _target.IsVisibleChanged += FollowVisible;
         Loaded += (_, _) => Follow(null, EventArgs.Empty);
         Closed += (_, _) =>
@@ -73,7 +74,7 @@ public partial class DrawOverlay : Window
             _host.LocationChanged -= Follow;
             _host.SizeChanged -= Follow;
             _host.StateChanged -= Follow;
-            _target.SizeChanged -= Follow;
+            _target.LayoutUpdated -= Follow;
             _target.IsVisibleChanged -= FollowVisible;
         };
     }
@@ -83,7 +84,8 @@ public partial class DrawOverlay : Window
     /// <summary>Puts the overlay exactly over the video; hides it while the window is minimized.</summary>
     private void Follow(object? sender, EventArgs e)
     {
-        if (_host.WindowState == WindowState.Minimized || !_target.IsVisible || _target.ActualWidth < 1)
+        if (_host.WindowState == WindowState.Minimized || !_target.IsVisible || _target.ActualWidth < 1
+            || PresentationSource.FromVisual(_target) == null)
         {
             if (IsVisible) Hide();
             return;
@@ -92,10 +94,17 @@ public partial class DrawOverlay : Window
         var topLeft = _target.PointToScreen(new Point(0, 0));
         var bottomRight = _target.PointToScreen(new Point(_target.ActualWidth, _target.ActualHeight));
         var dpi = VisualTreeHelper.GetDpi(_target);
-        Left = topLeft.X / dpi.DpiScaleX;
-        Top = topLeft.Y / dpi.DpiScaleY;
-        Width = (bottomRight.X - topLeft.X) / dpi.DpiScaleX;
-        Height = (bottomRight.Y - topLeft.Y) / dpi.DpiScaleY;
+        var r = new Rect(topLeft.X / dpi.DpiScaleX, topLeft.Y / dpi.DpiScaleY,
+                         (bottomRight.X - topLeft.X) / dpi.DpiScaleX, (bottomRight.Y - topLeft.Y) / dpi.DpiScaleY);
+        // LayoutUpdated fires often: only move when the video actually moved.
+        if (r != _placed)
+        {
+            _placed = r;
+            Left = r.Left;
+            Top = r.Top;
+            Width = r.Width;
+            Height = r.Height;
+        }
         if (!IsVisible) Show();
     }
 
@@ -214,8 +223,8 @@ public partial class DrawOverlay : Window
                 StylusTip = highlighter ? StylusTip.Rectangle : StylusTip.Ellipse,
             },
         };
-        var w = Width;
-        var h = Height;
+        var w = _target.ActualWidth;
+        var h = _target.ActualHeight;
         var ring = new List<Point>();
         for (var a = 0.0; a <= Math.PI * 2.1; a += 0.15)
             ring.Add(new Point(w * 0.62 + Math.Cos(a) * w * 0.13, h * 0.52 + Math.Sin(a) * h * 0.13));

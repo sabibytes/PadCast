@@ -38,6 +38,9 @@
 | ⚡ **Low-latency mode** | Never drops frames, good for gaming and live demos |
 | 🔊 **Audio included** | iPad sound plays on your PC, with its own volume slider and mute |
 | 🔴 **Recording** | Saves every session as MP4, straight from the iPad's stream with no re-encoding. A live timer and file size show while it records |
+| 🎞️ **Recordings list** | Every video with a thumbnail, length and size, named like `2026-12-17 18-20 iPad Air.mp4`. Play, rename or delete in one click |
+| ▶️ **Videos from apps** *(beta)* | Tap AirPlay in the YouTube app and the PC streams the video itself, in full quality |
+| ✏️ **Draw on the picture** | Pen, highlighter and eraser right over the video, for explaining and teaching. Screenshots include it |
 | 🎥 **Made for OBS** | Clean borderless view for window capture, or send video directly into OBS |
 | 🪟 **Pop-out window** | Put the video in its own small window, pin it on top, pop it back in with one click |
 | 📸 **Screenshots** | One click or shortcut saves a PNG of the video and copies it to the clipboard |
@@ -53,6 +56,7 @@
 | 🧭 **Quick start guide** | The first time you open PadCast, it checks the firewall and network type, fixes them in one click, and watches your iPad connect |
 | 📦 **Easy to install** | A small installer for your account only (no admin rights), or a zip to unzip and run. Everything it needs is included |
 | ⬆️ **Updates in one click** | When there's a new version, **Update now** downloads it, checks it against the release's SHA-256 and restarts. Your settings stay |
+| 🩹 **Help when something breaks** | If PadCast or the receiver crashes, it says so and opens a GitHub issue with the details filled in (names and IDs left out) |
 
 ## 🚀 Get started
 
@@ -89,6 +93,7 @@ winget install sabibytes.PadCast
 | <kbd>Ctrl</kbd> + <kbd>M</kbd> | Mute / unmute |
 | <kbd>Ctrl</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> | Volume up / down |
 | <kbd>Ctrl</kbd> + <kbd>L</kbd> | Show / hide the log |
+| <kbd>Ctrl</kbd> + <kbd>D</kbd> | Draw on the picture (<kbd>Esc</kbd> stops and clears) |
 
 They also work after you click into the video. Scroll over the volume slider to adjust it.
 
@@ -107,6 +112,7 @@ The sidebar only holds what you use while mirroring: start/stop, volume, quality
 | Tell me about new versions (checks GitHub once a day, **only installs when you click Update now**) | On |
 | Connect / disconnect sound | On |
 | Live stats above the video | Off |
+| Videos from apps (YouTube, beta) | Off |
 | Music mode (song + cover art) | On |
 | Rotate / flip | None |
 
@@ -125,7 +131,7 @@ AirPlay treats these as requests. The iPad has the final say on resolution, fram
 
 ## 🎥 Recording & streaming
 
-**Record:** turn on *Record to MP4* in the sidebar. Files land in `Videos\PadCast` as `PadCast_<date>_<time>.<n>.<format>.mp4`, at the exact quality the iPad sent. While it records, a red **REC** pill above the video shows the time and file size; click it to open the folder. When a recording ends, PadCast tells you and shows the file.
+**Record:** turn on *Record to MP4* in the sidebar. Files land in `Videos\PadCast`, named after the date, time and device (`2026-12-17 18-20 iPad Air.mp4`), at the exact quality the iPad sent. **Recordings** at the bottom of the sidebar lists them all with thumbnails: double-click to play, <kbd>F2</kbd> to rename, <kbd>Del</kbd> to move one to the Recycle Bin. While it records, a red **REC** pill above the video shows the time and file size; click it to open the folder. When a recording ends, PadCast tells you and shows the file.
 
 Recording runs for the whole session. It can't be paused: UxPlay decides about recording when it starts, so turning it on or off takes effect at the next start.
 
@@ -138,7 +144,7 @@ Recording runs for the whole session. It can't be paused: UxPlay decides about r
 - **Only devices you allow.** The first time an iPad or iPhone connects, PadCast asks *Allow* or *Block*. Until you allow it, it can't mirror. Manage the list in **Settings → Connection**. Turning this off lets anyone on your network mirror to your PC.
 - **PIN for the strongest lock.** A device list stops strangers and accidents, but a device ID can be faked by someone on the same network. A PIN can't: the iPad has to enter it once, and the pairing is cryptographic.
 - **Private networks only.** The firewall rule PadCast adds only lets UxPlay in on networks Windows calls *Private* (or a work domain). On public Wi-Fi nobody can connect.
-- **No accounts, no tracking.** Nothing is sent anywhere. The only thing PadCast asks the internet is GitHub's "latest release" page (turn it off in Settings), and it never downloads or installs anything by itself.
+- **No accounts, no tracking.** Nothing is sent anywhere. The only thing PadCast asks the internet is GitHub's "latest release" page (turn it off in Settings), and it never downloads or installs anything by itself. Crash reports are only sent if you click *Report it* and then submit the issue yourself. With *Videos from apps* on, the PC downloads the video you sent from YouTube, as the iPad would.
 - **Up to date UxPlay.** A monthly check opens an issue when UxPlay, the part that talks to the network, has new commits.
 
 **Check a download.** Every release lists the SHA-256 of the installer and the zip, and has a signed build attestation for both:
