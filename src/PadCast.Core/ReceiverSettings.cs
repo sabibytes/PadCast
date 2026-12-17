@@ -81,6 +81,12 @@ public sealed class ReceiverSettings
     public bool ObsRtpOutput { get; set; }
     public int ObsRtpPort { get; set; } = 5000;
 
+    /// <summary>
+    /// Play videos the iPad sends with an app's AirPlay button (YouTube) instead of only their sound.
+    /// UxPlay's "-hls": the PC downloads the video itself.
+    /// </summary>
+    public bool AirPlayVideo { get; set; }
+
     /// <summary>Show live streaming stats (from the client's once-per-second report) above the video.</summary>
     public bool ShowStreamStats { get; set; }
 

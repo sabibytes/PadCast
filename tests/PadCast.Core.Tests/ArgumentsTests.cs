@@ -112,6 +112,7 @@ public class EnvironmentTests
         Assert.Equal(Path.Combine(App, "uxplay", "lib", "gstreamer-1.0"), env["GST_PLUGIN_SYSTEM_PATH_1_0"]);
         Assert.Null(env["GST_PLUGIN_PATH"]);
         Assert.Equal(Path.Combine("/cache", "gstreamer-registry.bin"), env["GST_REGISTRY_1_0"]);
+        Assert.Equal(Path.Combine(App, "uxplay", "lib", "gio", "modules"), env["GIO_MODULE_DIR"]);
         Assert.StartsWith(Path.Combine(App, "uxplay", "bin"), env["PATH"]);
         Assert.DoesNotContain("/somewhere/else", env["PATH"]);
         Assert.Equal(Path.Combine(App, "uxplay", "libexec", "gstreamer-1.0", "gst-plugin-scanner.exe"), env["GST_PLUGIN_SCANNER"]);
@@ -133,5 +134,24 @@ public class EnvironmentTests
     {
         var bundled = Path.Combine(App, "uxplay", "bin", "uxplay.exe");
         Assert.Equal(bundled, UxPlayLocator.Find("", App, p => true));
+    }
+
+    [Fact]
+    public void AirPlayVideoAddsHlsWithLanguages()
+    {
+        var args = UxPlayArguments.Build(new ReceiverSettings { AirPlayVideo = true }, DateTime.Now);
+        var i = args.IndexOf("-hls");
+        Assert.True(i >= 0);
+        Assert.Equal("-lang", args[i + 1]);
+        Assert.DoesNotContain("-hls", UxPlayArguments.Build(new ReceiverSettings { AirPlayVideo = true, ObsRtpOutput = true }, DateTime.Now));
+        Assert.DoesNotContain("-hls", UxPlayArguments.Build(new ReceiverSettings(), DateTime.Now));
+    }
+
+    [Fact]
+    public void VideoLanguagesFollowWindows()
+    {
+        Assert.Equal("de-DE:de:en", UxPlayArguments.VideoLanguages(new System.Globalization.CultureInfo("de-DE")));
+        Assert.Equal("en-US:en", UxPlayArguments.VideoLanguages(new System.Globalization.CultureInfo("en-US")));
+        Assert.Equal("en", UxPlayArguments.VideoLanguages(System.Globalization.CultureInfo.InvariantCulture));
     }
 }

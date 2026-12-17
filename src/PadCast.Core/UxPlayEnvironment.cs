@@ -49,6 +49,9 @@ public static class UxPlayEnvironment
             // Own plugin cache, so it never clashes with another GStreamer install.
             env["GST_REGISTRY_1_0"] = Path.Combine(cacheDirectory, "gstreamer-registry.bin");
             env["GST_REGISTRY"] = env["GST_REGISTRY_1_0"];
+            // HTTPS for videos from apps (souphttpsrc): only our TLS module, never one from another GLib install.
+            env["GIO_MODULE_DIR"] = Path.Combine(prefix, "lib", "gio", "modules");
+            env["GIO_EXTRA_MODULES"] = null;
         }
         else
         {

@@ -328,6 +328,22 @@
             </Border>
             <Border Style="{StaticResource Row}">
               <DockPanel>
+                <CheckBox x:Name="AirPlayVideoCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Videos from apps"/>
+                <StackPanel VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Videos from apps" Style="{StaticResource RowTitle}"/>
+                    <Border Background="{StaticResource AccentSoft}" CornerRadius="4" Padding="5,0,5,1" Margin="8,0,0,0"
+                            VerticalAlignment="Center">
+                      <TextBlock Text="Beta" FontSize="11" Foreground="{StaticResource AccentText}"/>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Style="{StaticResource Hint}"
+                             Text="Tap AirPlay in the YouTube app and this PC streams the video itself, in full quality. Without this, only the sound comes through. Other apps aren't supported yet."/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
                 <CheckBox x:Name="StatsCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Live stats"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Live stats" Style="{StaticResource RowTitle}"/>

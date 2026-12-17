@@ -10,10 +10,11 @@ UxPlay (uxplay\bin\uxplay.exe)
   License: GNU General Public License v3.0 (uxplay\licenses\UxPlay-LICENSE.txt)
   Source:  https://github.com/FDH2/UxPlay
   Built from commit {UXPLAY_COMMIT}
-  with one small PadCast patch (unbuffered log output): uxplay\licenses\padcast.patch
+  with PadCast's patch (log output, live device list, orientation and volume): uxplay\licenses\padcast.patch
   Exact build script: ci/build-uxplay.sh in https://github.com/sabibytes/PadCast
 
-GStreamer, FFmpeg (via gst-libav), GLib, OpenSSL, libplist and other libraries (uxplay\bin, uxplay\lib)
+GStreamer, FFmpeg (via gst-libav), GLib, glib-networking, libsoup, GnuTLS, OpenSSL, libplist and other
+  libraries (uxplay\bin, uxplay\lib)
   Licenses: mostly LGPL-2.1+, some GPL (FFmpeg as packaged by MSYS2), Apache-2.0 (OpenSSL),
   and other permissive licenses.
   Binaries come unmodified from the MSYS2 project (UCRT64). The exact package versions are

@@ -64,6 +64,7 @@ public partial class SettingsWindow : Window
         EmbedCheck.IsChecked = s.EmbedVideo;
         FitWindowCheck.IsChecked = s.FitWindowToVideo;
         StatsCheck.IsChecked = s.ShowStreamStats;
+        AirPlayVideoCheck.IsChecked = s.AirPlayVideo;
         SinkCombo.SelectedIndex = (int)s.VideoSink;
 
         AudioCheck.IsChecked = s.AudioEnabled;
@@ -484,6 +485,7 @@ public partial class SettingsWindow : Window
         s.EmbedVideo = EmbedCheck.IsChecked == true;
         s.FitWindowToVideo = FitWindowCheck.IsChecked == true;
         s.ShowStreamStats = StatsCheck.IsChecked == true;
+        s.AirPlayVideo = AirPlayVideoCheck.IsChecked == true;
         s.VideoSink = (VideoSink)Math.Max(0, SinkCombo.SelectedIndex);
 
         s.AudioEnabled = AudioCheck.IsChecked == true;

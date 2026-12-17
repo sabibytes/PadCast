@@ -40,6 +40,12 @@ public sealed partial class ReceiverStatus
     /// <summary>UxPlay takes PadCast's volume and mute from the control file (no Windows mixer needed).</summary>
     public bool LiveVolume { get; private set; }
     public string? Codec { get; private set; }
+
+    /// <summary>
+    /// The iPad sent a video with an app's AirPlay button (YouTube, needs "-hls"): the PC plays it from the
+    /// internet. State is Mirroring then, but there's no codec, picture size or recording.
+    /// </summary>
+    public bool PlayingVideo { get; private set; }
     /// <summary>deviceID of the connected client (from its connection request).</summary>
     public string? ClientId { get; private set; }
 
@@ -62,6 +68,7 @@ public sealed partial class ReceiverStatus
         _openSockets.Clear();
         ClientName = ClientModel = ClientId = Codec = null;
         VideoWidth = VideoHeight = 0;
+        PlayingVideo = false;
         LiveControls = false;
         LiveVolume = false;
         Set(ReceiverState.Starting);
@@ -72,6 +79,7 @@ public sealed partial class ReceiverStatus
         _openSockets.Clear();
         ClientName = ClientModel = ClientId = Codec = null;
         VideoWidth = VideoHeight = 0;
+        PlayingVideo = false;
         LiveControls = false;
         LiveVolume = false;
         Set(ReceiverState.Stopped);
@@ -112,6 +120,24 @@ public sealed partial class ReceiverStatus
         if (line.Contains("Begin streaming to GStreamer video pipeline", StringComparison.Ordinal))
         {
             if (State == ReceiverState.Connected) StartMirroring(Codec ?? "H.264");
+            return false;
+        }
+
+        // AirPlay video from an app (UxPlay -hls): "on_video_play: location = …" starts it, stop/EOS ends it.
+        if (line.Contains("on_video_play: location", StringComparison.Ordinal))
+        {
+            PlayingVideo = true;
+            Codec = null;
+            VideoWidth = VideoHeight = 0;
+            Set(ReceiverState.Mirroring, force: true);
+            return false;
+        }
+        if (line.Contains("on_video_stop", StringComparison.Ordinal)
+            || line.Contains("hls video has sent EOS", StringComparison.Ordinal))
+        {
+            if (!PlayingVideo) return false;
+            PlayingVideo = false;
+            if (State == ReceiverState.Mirroring) Set(ReceiverState.Connected, force: true);
             return false;
         }
 
@@ -190,7 +216,8 @@ public sealed partial class ReceiverStatus
 
     private void StartMirroring(string codec)
     {
-        if (State == ReceiverState.Mirroring && Codec == codec) return;
+        if (State == ReceiverState.Mirroring && Codec == codec && !PlayingVideo) return;
+        PlayingVideo = false;
         Codec = codec;
         Set(ReceiverState.Mirroring, force: true);
     }
@@ -200,6 +227,7 @@ public sealed partial class ReceiverStatus
         _openSockets.Clear();
         ClientName = ClientModel = ClientId = Codec = null;
         VideoWidth = VideoHeight = 0;
+        PlayingVideo = false;
         Set(ReceiverState.Waiting, force: true);
     }
 
@@ -216,6 +244,7 @@ public sealed partial class ReceiverStatus
         ReceiverState.Starting => "Starting…",
         ReceiverState.Waiting => "Waiting for iPad — open Control Center → Screen Mirroring",
         ReceiverState.Connected => $"Connected: {ClientName ?? "iPad"}",
+        ReceiverState.Mirroring when PlayingVideo => $"Playing a video from {ClientName ?? "iPad"}",
         ReceiverState.Mirroring => $"Mirroring {ClientName ?? "iPad"} ({Codec})",
         _ => State.ToString(),
     };

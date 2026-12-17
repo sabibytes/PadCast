@@ -72,6 +72,8 @@ jobs:
             mingw-w64-ucrt-x86_64-gst-plugins-good
             mingw-w64-ucrt-x86_64-gst-plugins-bad
             mingw-w64-ucrt-x86_64-gst-libav
+            mingw-w64-ucrt-x86_64-libsoup3
+            mingw-w64-ucrt-x86_64-glib-networking
 
       - name: Build UxPlay
         shell: msys2 {0}
@@ -89,6 +91,7 @@ jobs:
           ./ci/Test-Bundle.ps1
           -Bundle "$env:RUNNER_TEMP/uxplay-bundle"
           -GstInspect "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin\gst-inspect-1.0.exe"
+          -GstLaunch "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin\gst-launch-1.0.exe"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:

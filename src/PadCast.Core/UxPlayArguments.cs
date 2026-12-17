@@ -142,8 +142,33 @@ public static class UxPlayArguments
 
         if (s.ShowStreamStats) args.Add("-FPSdata");
 
+        // Videos from apps (YouTube) are downloaded and shown by the PC; not with the OBS output, which has no player.
+        if (s.AirPlayVideo && !s.ObsRtpOutput)
+        {
+            args.Add("-hls");
+            args.Add("-lang");
+            args.Add(VideoLanguages(System.Globalization.CultureInfo.CurrentUICulture));
+        }
+
         args.AddRange(SplitCommandLine(s.ExtraArguments));
         return args;
+    }
+
+    /// <summary>
+    /// Preferred audio languages for YouTube videos that have several (AI dubbing): "de-DE:de:en" for German Windows.
+    /// UxPlay reads $LANG otherwise, which Windows doesn't set. Original-language tracks still win when nothing matches.
+    /// </summary>
+    public static string VideoLanguages(System.Globalization.CultureInfo culture)
+    {
+        var list = new List<string>();
+        void Add(string code) { if (code.Length > 0 && !list.Contains(code, StringComparer.OrdinalIgnoreCase)) list.Add(code); }
+        if (!string.IsNullOrEmpty(culture.Name))
+        {
+            Add(culture.Name);
+            Add(culture.TwoLetterISOLanguageName);
+        }
+        Add("en");
+        return string.Join(':', list);
     }
 
     /// <summary>The OBS "GStreamer Source" pipeline matching the RTP output.</summary>

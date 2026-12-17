@@ -79,4 +79,29 @@ public class RestartPolicyTests
         p.Reset();
         Assert.True(p.TryRestart(t.AddMinutes(3)));
     }
+
+    [Fact]
+    public void AppVideoShowsAsPlayingAndEnds()
+    {
+        var s = new ReceiverStatus();
+        s.OnProcessStarted();
+        s.ProcessLine("Initialized server socket(s)");
+        s.ProcessLine("Accepted IPv4 client on socket 8, port 7000");
+        s.ProcessLine("connection request from Max's iPad (iPad15,5) with deviceID = AA:BB:CC:DD:EE:FF");
+        s.ProcessLine("********************on_video_play: location = mlhls://localhost/master.m3u8*** start position 12.000000 ********************");
+        Assert.Equal(ReceiverState.Mirroring, s.State);
+        Assert.True(s.PlayingVideo);
+        Assert.Null(s.Codec);
+        Assert.StartsWith("Playing a video", s.Describe());
+
+        s.ProcessLine("**************************on_video_stop");
+        Assert.Equal(ReceiverState.Connected, s.State);
+        Assert.False(s.PlayingVideo);
+
+        // Switching to screen mirroring afterwards is ordinary mirroring again.
+        s.ProcessLine("on_video_play: location = mlhls://localhost/master.m3u8");
+        s.ProcessLine("h265 vps size 24");
+        Assert.False(s.PlayingVideo);
+        Assert.Equal("HEVC", s.Codec);
+    }
 }

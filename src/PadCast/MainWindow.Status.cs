@@ -190,6 +190,7 @@ public partial class MainWindow
             ReceiverState.Waiting => ("Waiting for your iPad", $"Visible as {name}"),
             ReceiverState.Connected when music => (ClientLabel, "Playing music"),
             ReceiverState.Connected => ("Connecting…", ClientLabel),
+            ReceiverState.Mirroring when _status.PlayingVideo => (ClientLabel, "Playing a video from an app"),
             ReceiverState.Mirroring => (ClientLabel, $"Mirroring in {_status.Codec}{recording}"),
             _ => (state.ToString(), ""),
         };
@@ -213,6 +214,7 @@ public partial class MainWindow
                 $"UDP port {s.ObsRtpPort}. Audio plays here." + (s.RecordToMp4 ? " Recording to MP4." : "")),
             ReceiverState.Mirroring when !s.EmbedVideo => ("Mirroring in a separate window",
                 "Alt+Enter in that window toggles fullscreen."),
+            ReceiverState.Mirroring when _status.PlayingVideo => ("Loading the video", "PadCast downloads it from the internet."),
             ReceiverState.Mirroring => ("Mirroring", "Waiting for the video window…"),
             _ => ("", ""),
         };
