@@ -20,7 +20,7 @@
             <Grid Background="Transparent">
               <Ellipse x:Name="Ring" Width="24" Height="24" Stroke="{StaticResource Text}" StrokeThickness="2" Opacity="0"/>
               <Ellipse Width="16" Height="16" Fill="{TemplateBinding Background}"
-                       Stroke="#40000000" StrokeThickness="1"/>
+                       Stroke="#59FFFFFF" StrokeThickness="1"/>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
@@ -103,11 +103,18 @@
 
     <Border x:Name="Bar" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
             Background="#F21A1E27" BorderBrush="{StaticResource LineStrong}" BorderThickness="1" CornerRadius="12"
-            Padding="8,6" Cursor="Arrow">
+            Padding="4,6,8,6" Cursor="Arrow" MouseLeftButtonDown="Bar_MouseDown" MouseMove="Bar_MouseMove"
+            MouseLeftButtonUp="Bar_MouseUp">
+      <Border.RenderTransform>
+        <TranslateTransform x:Name="BarOffset"/>
+      </Border.RenderTransform>
       <Border.Effect>
         <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.5" Color="Black"/>
       </Border.Effect>
       <StackPanel Orientation="Horizontal">
+        <!-- Grip: drag the toolbar out of the way -->
+        <TextBlock Style="{StaticResource Icon}" Text="&#xE76F;" FontSize="12" Foreground="{StaticResource Faint}"
+                   VerticalAlignment="Center" Margin="2,0,4,0" Cursor="SizeAll" ToolTip="Drag to move the toolbar"/>
         <StackPanel x:Name="SwatchPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
         <Rectangle Style="{StaticResource Divider}"/>
         <RadioButton x:Name="PenTool" Style="{StaticResource Tool}" IsChecked="True" Checked="Tool_Checked"

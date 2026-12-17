@@ -184,6 +184,38 @@ public partial class DrawOverlay : Window
         Close();
     }
 
+    // ================= Moving the toolbar =================
+
+    private Point? _dragFrom;
+
+    private void Bar_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.Handled) return; // a button took the click
+        _dragFrom = e.GetPosition(this);
+        Bar.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void Bar_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragFrom is not { } from) return;
+        var now = e.GetPosition(this);
+        _dragFrom = now;
+        // Keep the whole toolbar inside the video.
+        var home = Bar.TranslatePoint(new Point(-BarOffset.X, -BarOffset.Y), this);
+        BarOffset.X = Fit(BarOffset.X + now.X - from.X, -home.X, ActualWidth - home.X - Bar.ActualWidth);
+        BarOffset.Y = Fit(BarOffset.Y + now.Y - from.Y, -home.Y, ActualHeight - home.Y - Bar.ActualHeight);
+    }
+
+    /// <summary>Like Math.Clamp, but never throws when the video is smaller than the toolbar.</summary>
+    private static double Fit(double v, double min, double max) => Math.Max(min, Math.Min(max, v));
+
+    private void Bar_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragFrom = null;
+        Bar.ReleaseMouseCapture();
+    }
+
     // ================= Keys =================
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -230,7 +262,10 @@ public partial class DrawOverlay : Window
             ring.Add(new Point(w * 0.62 + Math.Cos(a) * w * 0.13, h * 0.52 + Math.Sin(a) * h * 0.13));
         Ink.Strokes.Add(Line(Palette[0].Color, false, ring.ToArray()));
         Ink.Strokes.Add(Line(Palette[1].Color, true, new Point(w * 0.18, h * 0.3), new Point(w * 0.42, h * 0.3)));
-        Ink.Strokes.Add(Line(Palette[0].Color, false, new Point(w * 0.35, h * 0.72), new Point(w * 0.47, h * 0.6),
-                             new Point(w * 0.43, h * 0.6), new Point(w * 0.47, h * 0.6), new Point(w * 0.47, h * 0.64)));
+        // An arrow pointing at the circle.
+        var tip = new Point(w * 0.5, h * 0.6);
+        Ink.Strokes.Add(Line(Palette[0].Color, false, new Point(w * 0.3, h * 0.8), new Point(w * 0.4, h * 0.71), tip));
+        Ink.Strokes.Add(Line(Palette[0].Color, false, new Point(tip.X - w * 0.045, tip.Y + h * 0.005), tip,
+                             new Point(tip.X - w * 0.012, tip.Y + h * 0.06)));
     }
 }
