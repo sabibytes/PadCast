@@ -142,6 +142,9 @@ public sealed class ReceiverSettings
     /// <summary>Set once PadCast has given this PC its own receiver name (instead of plain "PadCast").</summary>
     public bool UniqueNameChecked { get; set; }
 
+    /// <summary>The automatic name from the Windows account (0.5.1 to 1.0) was swapped for one from the PC.</summary>
+    public bool NeutralNameChecked { get; set; }
+
     /// <summary>The quick start guide was finished or skipped (it opens by itself only on a new install).</summary>
     public bool QuickStartDone { get; set; }
 

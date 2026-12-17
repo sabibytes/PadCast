@@ -105,12 +105,20 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
         else _settings.QuickStartDone = true;
 
         // Every PC needs its own name: two receivers called "PadCast" confuse iPads (see ReceiverName).
-        if (!_settings.UniqueNameChecked && !App.ScreenshotMode)
+        // It comes from the PC, not the person: 0.5.1 to 1.0 used the Windows account's first name, which
+        // everyone on the network could see. That automatic name is swapped once; typed names stay.
+        if (!_settings.NeutralNameChecked && !App.ScreenshotMode)
         {
+            var name = _settings.DeviceName.Trim();
+            var replace = (!_settings.UniqueNameChecked && name == ReceiverName.OldDefault)
+                          || ReceiverName.IsOldPersonalName(name, Native.UserDisplayName(), Environment.UserName);
             _settings.UniqueNameChecked = true;
-            if (_settings.DeviceName.Trim() == ReceiverName.OldDefault)
+            _settings.NeutralNameChecked = true;
+            if (replace)
             {
-                _settings.DeviceName = ReceiverName.Suggest(Native.UserDisplayName(), Environment.UserName, Environment.MachineName);
+                string? host = null;
+                try { host = System.Net.Dns.GetHostName(); } catch (System.Net.Sockets.SocketException) { }
+                _settings.DeviceName = ReceiverName.Suggest(host ?? Environment.MachineName);
                 _renamedTo = _settings.DeviceName;
             }
         }
@@ -213,7 +221,7 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
         if (_renamedTo != null)
         {
             TrySaveSettings();
-            Log($"This PC now shows up as \"{_renamedTo}\" on iPads, so it can't be mixed up with another PC running PadCast. Change it in Settings > Connection.");
+            Log($"This PC now shows up as \"{_renamedTo}\" on iPads. Change it in Settings > Connection.");
         }
         ProbeNetwork(force: true);
         System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged +=

@@ -4,16 +4,28 @@ using Xunit;
 public class ReceiverNameTests
 {
     [Theory]
-    [InlineData("Sebastian Müller", "sebas", "DESKTOP-7F3K2Q", "Sebastian's PadCast")]
-    [InlineData(null, "lena", "DESKTOP-1", "Lena's PadCast")]
-    [InlineData("", "lena.schmidt", "X", "Lena's PadCast")]
-    [InlineData("Lukas", "x", "X", "Lukas' PadCast")]
-    [InlineData(null, "Admin", "DESKTOP-7F3K2Q", "PadCast 3K2Q")]
-    [InlineData(null, "user1", "LAPTOP-AB12", "PadCast AB12")]
-    [InlineData(null, null, "", "PadCast")]
-    public void Suggests(string? display, string? user, string machine, string expected)
+    [InlineData("DESKTOP-7F3K2Q", "PadCast 3K2Q")]
+    [InlineData("LAPTOP-AB12CD3E", "PadCast CD3E")]
+    [InlineData("Gaming-PC", "PadCast on Gaming-PC")]
+    [InlineData("Wohnzimmer", "PadCast on Wohnzimmer")]
+    [InlineData("a-very-long-name-for-a-computer", "PadCast UTER")]
+    [InlineData("", "PadCast")]
+    [InlineData(null, "PadCast")]
+    public void SuggestsFromThePcNeverThePerson(string? host, string expected)
     {
-        Assert.Equal(expected, ReceiverName.Suggest(display, user, machine));
+        Assert.Equal(expected, ReceiverName.Suggest(host));
+    }
+
+    [Theory]
+    [InlineData("Sebastian's PadCast", "Sebastian Müller", "sebas", true)]
+    [InlineData("Lena's PadCast", null, "lena.schmidt", true)]
+    [InlineData("Lukas' PadCast", "Lukas", "x", true)]
+    [InlineData("Lena's iPad screen", null, "lena", false)]
+    [InlineData("PadCast 3K2Q", null, "Admin", false)]
+    [InlineData("Max's PadCast", "Lena", "lena", false)]
+    public void RecognisesTheOldPersonalDefault(string name, string? display, string? user, bool old)
+    {
+        Assert.Equal(old, ReceiverName.IsOldPersonalName(name, display, user));
     }
 
     [Fact]

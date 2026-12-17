@@ -20,7 +20,7 @@ public partial class QuickStartWindow : Window
     public interface IHost
     {
         string DeviceName { get; }
-        /// <summary>The name iPads list, e.g. "Max's PadCast" or "Max's PadCast@DESKTOP-1".</summary>
+        /// <summary>The name iPads list, e.g. "PadCast on Gaming-PC" or "PadCast 3K2Q@DESKTOP-7F3K2Q".</summary>
         string ShownName(string deviceName);
         /// <summary>Saves the new name; restarts a running receiver so iPads see it.</summary>
         void Rename(string deviceName);
