@@ -1,0 +1,145 @@
+<Window x:Class="PadCast.DrawOverlay"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Draw – PadCast" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ResizeMode="NoResize" Foreground="{StaticResource Text}"
+        FontFamily="{StaticResource UiFont}" FontSize="12.5" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <!-- Round color swatch; the chosen one gets a ring -->
+    <Style x:Key="Swatch" TargetType="RadioButton">
+      <Setter Property="Width" Value="26"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="Margin" Value="1,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="GroupName" Value="Color"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid Background="Transparent">
+              <Ellipse x:Name="Ring" Width="24" Height="24" Stroke="{StaticResource Text}" StrokeThickness="2" Opacity="0"/>
+              <Ellipse Width="16" Height="16" Fill="{TemplateBinding Background}"
+                       Stroke="#40000000" StrokeThickness="1"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Ring" Property="Opacity" Value="1"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Ring" Property="Opacity" Value="0.45"/>
+              </Trigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="IsMouseOver" Value="True"/>
+                  <Condition Property="IsChecked" Value="True"/>
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Ring" Property="Opacity" Value="1"/>
+              </MultiTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Square tool button; the chosen tool is filled -->
+    <Style x:Key="Tool" TargetType="RadioButton">
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Margin" Value="1,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="GroupName" Value="Tool"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Bd" CornerRadius="8" Background="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource FieldHover}"/>
+                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentSoft}"/>
+                <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="MinWidth" Value="32"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="Margin" Value="1,0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Background" Value="{StaticResource FieldHover}"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Divider" TargetType="Rectangle">
+      <Setter Property="Width" Value="1"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="Margin" Value="7,0"/>
+      <Setter Property="Fill" Value="{StaticResource LineStrong}"/>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <!-- Nearly transparent background so every click on the picture lands on the canvas, not the video below -->
+    <InkCanvas x:Name="Ink" Background="#01000000" Cursor="Pen" AutomationProperties.Name="Drawing"/>
+
+    <!-- A thin frame shows that drawing is on -->
+    <Border BorderBrush="{StaticResource Accent}" BorderThickness="2" IsHitTestVisible="False" Opacity="0.85"/>
+
+    <Border x:Name="Bar" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0"
+            Background="#F21A1E27" BorderBrush="{StaticResource LineStrong}" BorderThickness="1" CornerRadius="12"
+            Padding="8,6" Cursor="Arrow">
+      <Border.Effect>
+        <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.5" Color="Black"/>
+      </Border.Effect>
+      <StackPanel Orientation="Horizontal">
+        <StackPanel x:Name="SwatchPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
+        <Rectangle Style="{StaticResource Divider}"/>
+        <RadioButton x:Name="PenTool" Style="{StaticResource Tool}" IsChecked="True" Checked="Tool_Checked"
+                     ToolTip="Pen (P)" AutomationProperties.Name="Pen">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" FontSize="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+        </RadioButton>
+        <RadioButton x:Name="HighlighterTool" Style="{StaticResource Tool}" Checked="Tool_Checked"
+                     ToolTip="Highlighter (H)" AutomationProperties.Name="Highlighter">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE7E6;" FontSize="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+        </RadioButton>
+        <RadioButton x:Name="EraserTool" Style="{StaticResource Tool}" Checked="Tool_Checked"
+                     ToolTip="Eraser (E)" AutomationProperties.Name="Eraser">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE75C;" FontSize="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+        </RadioButton>
+        <Rectangle Style="{StaticResource Divider}"/>
+        <Button x:Name="UndoButton" Style="{StaticResource BarButton}" Click="Undo_Click" ToolTip="Undo (Ctrl+Z)"
+                AutomationProperties.Name="Undo">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE7A7;" FontSize="14"/>
+        </Button>
+        <Button x:Name="ClearButton" Style="{StaticResource BarButton}" Click="Clear_Click" ToolTip="Clear everything (Del)"
+                AutomationProperties.Name="Clear">
+          <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="14"/>
+        </Button>
+        <Rectangle Style="{StaticResource Divider}"/>
+        <Button Style="{StaticResource BarButton}" Click="Done_Click" ToolTip="Stop drawing and clear (Esc)"
+                Foreground="{StaticResource Text}" Padding="10,0">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE8FB;" FontSize="13" Margin="0,0,7,0"/>
+            <TextBlock Text="Done"/>
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

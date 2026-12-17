@@ -80,6 +80,7 @@ public partial class MainWindow
 
     private void TogglePopOut()
     {
+        StopDrawing();
         if (_popOut != null)
         {
             _popOut.Close();

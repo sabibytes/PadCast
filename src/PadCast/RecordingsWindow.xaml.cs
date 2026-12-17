@@ -82,7 +82,7 @@ public partial class RecordingsWindow : Window
         _live = live;
         _refreshSoon = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background,
                                            (_, _) => { _refreshSoon!.Stop(); _ = Reload(); }, Dispatcher) { IsEnabled = false };
-        _tick = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => UpdateLive(), Dispatcher);
+        _tick = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => UpdateLive(), Dispatcher) { IsEnabled = false };
         List.ItemsSource = _rows;
         ShowHint();
         Loaded += async (_, _) =>
@@ -141,6 +141,7 @@ public partial class RecordingsWindow : Window
 
     private void UpdateLive()
     {
+        if (_demo) return;
         var live = _live();
         foreach (var r in _rows)
         {

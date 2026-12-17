@@ -93,6 +93,7 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
             [SettingsBadge] = "0.3.0:settings",
             [PopOutBadge] = "0.3.0:popout",
             [ScreenshotBadge] = "0.3.0:screenshot",
+            [DrawBadge] = "1.1.0:draw",
         };
         if (!hadSettings)
         {
@@ -170,6 +171,7 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
         _hotkeys.Bind(HotkeyAction.VolumeUp, () => NudgeVolume(+5));
         _hotkeys.Bind(HotkeyAction.VolumeDown, () => NudgeVolume(-5));
         _hotkeys.Bind(HotkeyAction.ToggleLog, () => SetLogVisible(!_logVisible));
+        _hotkeys.Bind(HotkeyAction.Draw, ToggleDrawing);
         _hotkeys.BindFixed(new Hotkey(HotkeyModifiers.None, "Escape"), () => SetCleanView(false), () => _cleanView);
 
         Closing += (_, e) =>

@@ -182,6 +182,7 @@ public partial class MainWindow
             StatusHalo.Opacity = stopped ? 0 : 0.22;
         }
 
+        if (state != ReceiverState.Mirroring && !App.ScreenshotMode) StopDrawing();
         var recording = _recording.CurrentFile != null ? ", recording" : "";
         (StatusText.Text, StatusDetail.Text) = state switch
         {

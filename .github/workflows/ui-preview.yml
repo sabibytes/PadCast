@@ -40,6 +40,7 @@ jobs:
             @('qs-done', 'quickstart:done', ''),
             @('crash', 'crash', ''), @('crash-before', 'crash-before', ''), @('receiver-failed', 'main', 'receiver-failed'),
             @('recordings', 'recordings', ''), @('recordings-empty', 'recordings-empty', ''),
+            @('draw', 'draw', 'mirroring'),
             @('support', 'main', 'support')
           )
           foreach ($p in $pages) {

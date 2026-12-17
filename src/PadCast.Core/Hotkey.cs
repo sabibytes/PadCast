@@ -22,6 +22,7 @@ public enum HotkeyAction
     VolumeUp,
     VolumeDown,
     ToggleLog,
+    Draw,
 }
 
 /// <summary>
@@ -117,6 +118,7 @@ public static class HotkeyDefaults
         [HotkeyAction.VolumeUp] = "Ctrl+Up",
         [HotkeyAction.VolumeDown] = "Ctrl+Down",
         [HotkeyAction.ToggleLog] = "Ctrl+L",
+        [HotkeyAction.Draw] = "Ctrl+D",
     };
 
     public static string Describe(HotkeyAction action) => action switch
@@ -130,6 +132,7 @@ public static class HotkeyDefaults
         HotkeyAction.VolumeUp => "Volume up",
         HotkeyAction.VolumeDown => "Volume down",
         HotkeyAction.ToggleLog => "Show / hide log",
+        HotkeyAction.Draw => "Draw on the picture",
         _ => action.ToString(),
     };
 

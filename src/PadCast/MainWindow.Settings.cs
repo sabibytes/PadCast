@@ -110,6 +110,7 @@ public partial class MainWindow
         LogToggleButton.ToolTip = "Show or hide what the receiver is doing" + Hint(HotkeyAction.ToggleLog);
         MuteButton.ToolTip = "Mute / unmute" + Hint(HotkeyAction.Mute);
         ScreenshotButton.ToolTip = "Save a PNG of the video to Pictures\\PadCast and copy it" + Hint(HotkeyAction.Screenshot);
+        DrawButton.ToolTip = "Draw on the picture with a pen or highlighter" + Hint(HotkeyAction.Draw);
         UpdatePopOutUi();
     }
 

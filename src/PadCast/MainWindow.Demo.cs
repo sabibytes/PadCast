@@ -55,6 +55,10 @@ public partial class MainWindow
                 list.ShowDemo(empty: page == "recordings-empty");
                 list.Show();
                 return list;
+            case "draw":
+                StartDrawing(StageGrid);
+                _draw!.Dispatcher.BeginInvoke(() => _draw?.Demo(), DispatcherPriority.Loaded);
+                return _draw;
             case "popout":
                 TogglePopOut();
                 return _popOut;

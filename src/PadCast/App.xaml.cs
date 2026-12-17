@@ -182,6 +182,17 @@ public partial class App : Application
 
     private static void SaveScreenshot(Window window, string path)
     {
+        // The drawing overlay is see-through: picture the window under it, with the overlay on top.
+        Rect? overlay = null;
+        FrameworkElement? overlayContent = null;
+        if (window is DrawOverlay draw && draw.Owner is { } owner)
+        {
+            overlayContent = (FrameworkElement)draw.Content;
+            var at = draw.Target.TranslatePoint(new Point(0, 0), (FrameworkElement)owner.Content);
+            overlay = new Rect(at, new Size(draw.Target.ActualWidth, draw.Target.ActualHeight));
+            window = owner;
+        }
+
         // Render the window's content (the native title bar and embedded video aren't included).
         var content = (FrameworkElement)window.Content;
         var dpi = VisualTreeHelper.GetDpi(window);
@@ -194,6 +205,7 @@ public partial class App : Application
         {
             dc.DrawRectangle(window.Background, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
             dc.DrawRectangle(new VisualBrush(content), null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+            if (overlay is { } r && overlayContent != null) dc.DrawRectangle(new VisualBrush(overlayContent), null, r);
         }
         bitmap.Render(visual);
         var encoder = new PngBitmapEncoder();
