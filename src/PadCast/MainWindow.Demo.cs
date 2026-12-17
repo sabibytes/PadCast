@@ -104,6 +104,12 @@ public partial class MainWindow
             }
             return;
         }
+        if (state == "support")
+        {
+            _settings.MirrorSessions = SupportPrompt.SessionsBeforeAsking;
+            ShowSupportCard();
+            return;
+        }
         if (state == "receiver-failed")
         {
             Log("! UxPlay stopped unexpectedly (exit code -1073741819).");

@@ -132,6 +132,13 @@ public partial class MainWindow
             var isConnected = state is ReceiverState.Connected or ReceiverState.Mirroring;
             if (s.ConnectSound && !wasConnected && isConnected) Sounds.Connected();
             if (s.ConnectSound && wasConnected && !isConnected) Sounds.Disconnected();
+            if (_lastState == ReceiverState.Mirroring && _mirroringSince is { } since && !App.ScreenshotMode &&
+                SupportPrompt.SessionEnded(_settings, DateTime.Now - since))
+            {
+                TrySaveSettings();
+                ShowSupportCard();
+            }
+            else if (_lastState == ReceiverState.Mirroring) TrySaveSettings();
             _mirroringSince = state == ReceiverState.Mirroring ? DateTime.Now : null;
             _lastState = state;
             if (!isConnected && wasConnected && !_nowPlaying.IsEmpty)

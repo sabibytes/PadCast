@@ -53,6 +53,8 @@ public partial class MainWindow
         // Keep anything that changed meanwhile outside the dialog (update check time, skipped version).
         after.LastUpdateCheckUtc = before.LastUpdateCheckUtc;
         after.SkippedVersion = before.SkippedVersion;
+        after.MirrorSessions = _settings.MirrorSessions;
+        after.SupportPromptShown = _settings.SupportPromptShown;
         _settings = after;
 
         if (after.StartWithWindows != Autostart.IsEnabled() && !Autostart.Set(after.StartWithWindows))

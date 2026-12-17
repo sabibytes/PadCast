@@ -139,6 +139,12 @@ public sealed class ReceiverSettings
     /// <summary>The quick start guide was finished or skipped (it opens by itself only on a new install).</summary>
     public bool QuickStartDone { get; set; }
 
+    /// <summary>Mirroring sessions of a few minutes or more, for <see cref="SupportPrompt"/>. Nothing else uses it.</summary>
+    public int MirrorSessions { get; set; }
+
+    /// <summary>The "Enjoying PadCast?" card was shown; it never shows again.</summary>
+    public bool SupportPromptShown { get; set; }
+
     /// <summary>Last version whose "What's new" the user has seen.</summary>
     public string LastSeenVersion { get; set; } = "";
 

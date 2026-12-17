@@ -160,6 +160,30 @@
               </StackPanel>
             </Border>
 
+            <Border x:Name="SupportCard" Visibility="Collapsed" Background="{StaticResource Card}"
+                    BorderBrush="{StaticResource LineStrong}" BorderThickness="1"
+                    CornerRadius="10" Padding="14,12" Margin="0,10,0,0">
+              <StackPanel>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="5,3" Margin="0,-5,-8,0"
+                          Click="SupportClose_Click" ToolTip="Close" VerticalAlignment="Top"
+                          AutomationProperties.Name="Close">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="10"/>
+                  </Button>
+                  <TextBlock Style="{StaticResource Icon}" Text="&#xEB52;" Foreground="{StaticResource Danger}"
+                             FontSize="13" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                  <TextBlock Text="Enjoying PadCast?" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"/>
+                </DockPanel>
+                <TextBlock x:Name="SupportText" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                           Margin="0,3,0,10" LineHeight="17"/>
+                <WrapPanel>
+                  <Button Style="{StaticResource AccentButton}" Background="{StaticResource Accent}" Padding="14,6"
+                          Margin="0,0,8,0" Click="SupportOpen_Click" Content="Support PadCast"/>
+                  <Button Content="Not now" Padding="14,6" Click="SupportClose_Click"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
             <Border x:Name="ReceiverFailedCard" Visibility="Collapsed" Background="{StaticResource Card}"
                     BorderBrush="{StaticResource Danger}" BorderThickness="1"
                     CornerRadius="10" Padding="14,12" Margin="0,10,0,0">
