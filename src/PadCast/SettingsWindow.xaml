@@ -75,7 +75,7 @@
             <Border Style="{StaticResource Row}">
               <DockPanel>
                 <CheckBox x:Name="AutostartCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Start with Windows"/>
-                <Button x:Name="StartupSettingsButton" Style="{StaticResource RowControl}" Content="Open Windows settings"
+                <Button x:Name="StartupSettingsButton" Style="{StaticResource RowControl}" Content="Open Startup apps"
                         Click="StartupSettings_Click" Visibility="Collapsed"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Start with Windows" Style="{StaticResource RowTitle}"/>

@@ -302,14 +302,18 @@ public partial class SettingsWindow : Window
     {
         AutostartCheck.Visibility = Visibility.Collapsed;
         StartupSettingsButton.Visibility = Visibility.Visible;
-        AutostartHint.Text = AppPackage.StartupEnabled()
-            ? "On. Turn it off under Apps → Startup in Windows Settings."
-            : "Turn on PadCast under Apps → Startup in Windows Settings. It opens minimized when you sign in.";
+        ShowStartupTaskState();
+        Activated += (_, _) => ShowStartupTaskState(); // back from Windows Settings
         UpdatesRow.Visibility = Visibility.Collapsed;
         FirewallRow.Visibility = Visibility.Collapsed; // the package brings its own rule
         CheckNowButton.Content = "Open the Store";
         UpdateResult.Text = "The Microsoft Store keeps PadCast up to date.";
     }
+
+    private void ShowStartupTaskState() =>
+        AutostartHint.Text = AppPackage.StartupEnabled()
+            ? "On. PadCast opens minimized when you sign in. Switch it off in Startup apps."
+            : "Off. Switch on PadCast in Startup apps, and it opens minimized when you sign in.";
 
     private void StartupSettings_Click(object sender, RoutedEventArgs e) => AppPackage.OpenStartupSettings();
 
