@@ -10,6 +10,7 @@ public static class FirewallHelper
     /// </summary>
     public static bool AddRule(string uxplayPath)
     {
+        if (AppPackage.IsPackaged) return true; // the Store package brings its own rule
         var p = uxplayPath.Replace("'", "''");
         var script =
             $"Remove-NetFirewallRule -DisplayName '{RuleName}' -ErrorAction SilentlyContinue; " +

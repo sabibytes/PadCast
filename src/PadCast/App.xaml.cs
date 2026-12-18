@@ -36,7 +36,10 @@ public partial class App : Application
             return;
         }
 
-        Autostarted = e.Args.Contains(Services.Autostart.Argument);
+        // The Store version's startup task can't pass --autostart: a start in the first minutes after
+        // sign-in while the task is on counts as one.
+        Autostarted = e.Args.Contains(Services.Autostart.Argument)
+                      || (AppPackage.IsPackaged && Environment.TickCount64 < 4 * 60_000 && AppPackage.StartupEnabled());
         ScreenshotMode = e.Args.Contains("--screenshot");
         base.OnStartup(e);
         if (!ScreenshotMode)
@@ -134,7 +137,11 @@ public partial class App : Application
         try { main?.QuitNow(); } catch (Exception) { /* closing anyway */ }
         if (restart && Environment.ProcessPath is { } exe)
         {
-            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }); }
+            try
+            {
+                if (AppPackage.IsPackaged) AppPackage.Relaunch();
+                else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
+            }
             catch (Exception) { /* the user can start it again */ }
         }
         Shutdown();

@@ -29,7 +29,7 @@ public static class UpdateInstaller
     /// or a copy without its uxplay folder would get a different layout, so those use the release page.
     /// </summary>
     public static bool CanUpdateInPlace(ReleaseInfo release) =>
-        release.Package != null &&
+        !AppPackage.IsPackaged && release.Package != null &&
         string.Equals(Path.GetFileName(Environment.ProcessPath), UpdateInstall.ExeName, StringComparison.OrdinalIgnoreCase) &&
         !File.Exists(Path.Combine(InstallDir, "PadCast.dll")) &&
         UpdateInstall.IsComplete(InstallDir);
@@ -188,7 +188,7 @@ public static class UpdateInstaller
             }
         }
 
-        if (last == null) InstallerEntry.SetVersion(installDir, App.Version);
+        if (last == null && !AppPackage.IsPackaged) InstallerEntry.SetVersion(installDir, App.Version);
 
         var exe = Path.Combine(installDir, UpdateInstall.ExeName);
         try

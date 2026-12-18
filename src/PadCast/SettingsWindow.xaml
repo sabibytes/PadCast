@@ -75,9 +75,11 @@
             <Border Style="{StaticResource Row}">
               <DockPanel>
                 <CheckBox x:Name="AutostartCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Start with Windows"/>
+                <Button x:Name="StartupSettingsButton" Style="{StaticResource RowControl}" Content="Open Windows settings"
+                        Click="StartupSettings_Click" Visibility="Collapsed"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="Start with Windows" Style="{StaticResource RowTitle}"/>
-                  <TextBlock Text="Opens minimized when you sign in, or in the notification area if PadCast keeps running there." Style="{StaticResource Hint}"/>
+                  <TextBlock x:Name="AutostartHint" Text="Opens minimized when you sign in, or in the notification area if PadCast keeps running there." Style="{StaticResource Hint}"/>
                 </StackPanel>
               </DockPanel>
             </Border>
@@ -112,7 +114,7 @@
             </Border>
 
             <TextBlock Text="Updates" Style="{StaticResource SectionTitle}"/>
-            <Border Style="{StaticResource Row}">
+            <Border x:Name="UpdatesRow" Style="{StaticResource Row}">
               <DockPanel>
                 <CheckBox x:Name="UpdatesCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Tell me about new versions"/>
                 <StackPanel VerticalAlignment="Center">
@@ -212,7 +214,7 @@
             </Border>
 
             <TextBlock Text="Network" Style="{StaticResource SectionTitle}"/>
-            <Border Style="{StaticResource Row}">
+            <Border x:Name="FirewallRow" Style="{StaticResource Row}">
               <DockPanel>
                 <Button Style="{StaticResource RowControl}" Click="Firewall_Click">
                   <StackPanel Orientation="Horizontal">

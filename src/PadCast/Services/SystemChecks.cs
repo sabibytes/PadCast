@@ -20,6 +20,8 @@ public static class SystemChecks
     /// <summary>Whether PadCast's firewall rule exists and is for this uxplay.exe.</summary>
     public static CheckResult FirewallRule(string uxplayPath)
     {
+        // The Store package brings its own rule (see ci/store/AppxManifest.xml).
+        if (AppPackage.IsPackaged) return CheckResult.Ok;
         try
         {
             var psi = new ProcessStartInfo("netsh")

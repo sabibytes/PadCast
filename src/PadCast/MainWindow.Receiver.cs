@@ -155,6 +155,7 @@ public partial class MainWindow
     /// </summary>
     private void OfferFirewallRuleOnce(string exe)
     {
+        if (AppPackage.IsPackaged) return; // the Store package brings its own rule
         if (string.Equals(_settings.FirewallPromptedFor, exe, StringComparison.OrdinalIgnoreCase)) return;
         _settings.FirewallPromptedFor = exe;
 

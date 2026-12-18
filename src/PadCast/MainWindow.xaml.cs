@@ -240,7 +240,7 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
             else if (CrashLog.TakePending() is { } crash && !App.Autostarted)
                 new CrashWindow(crash, happenedBefore: true) { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog();
             if (_settings.StartReceiverOnLaunch && !_runner.IsRunning && FindUxPlay() != null) StartReceiver();
-            if (_settings.CheckForUpdates && AppUpdate.IsCheckDue(_settings.LastUpdateCheckUtc, DateTime.UtcNow))
+            if (_settings.CheckForUpdates && !AppPackage.IsPackaged && AppUpdate.IsCheckDue(_settings.LastUpdateCheckUtc, DateTime.UtcNow))
                 await CheckForUpdatesAsync(manual: false);
         });
     }

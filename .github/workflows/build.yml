@@ -184,6 +184,41 @@ jobs:
           "folder=$env:RUNNER_TEMP/out" >> $env:GITHUB_OUTPUT
           Write-Host ("{0}: {1:N1} MB" -f $name, ((Get-Item "$env:RUNNER_TEMP/$name").Length / 1MB))
 
+      # ---- Microsoft Store package (docs/STORE.md). Same files as the zip; Partner Center signs it on submission.
+      # Its identity comes from the repository variables STORE_*; without them it gets a test identity.
+      - name: Build Store package
+        id: store
+        shell: pwsh
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $name = "PadCast-${{ steps.version.outputs.version }}-store-x64.msix"
+          $out = "$env:RUNNER_TEMP\store\$name"
+          $opts = @{ SourceDir = "$env:RUNNER_TEMP\out\PadCast"; Version = '${{ steps.version.outputs.version }}'; OutFile = $out }
+          $publisher = 'CN=PadCast Test'
+          if ($env:STORE_IDENTITY_NAME) {
+            $opts.IdentityName = $env:STORE_IDENTITY_NAME
+            $opts.Publisher = $publisher = $env:STORE_PUBLISHER
+            $opts.PublisherDisplayName = $env:STORE_PUBLISHER_DISPLAY_NAME
+          }
+          ./ci/store/New-StorePackage.ps1 @opts
+          "path=$out" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "publisher=$publisher" >> $env:GITHUB_OUTPUT
+
+      - name: Test the Store package
+        shell: pwsh
+        run: ./ci/store/Test-StorePackage.ps1 -Package "${{ steps.store.outputs.path }}" -Publisher "${{ steps.store.outputs.publisher }}"
+
+      # Not on the GitHub release (it can't be installed without the Store's signature): upload it to Partner Center.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.store.outputs.name }}
+          path: ${{ steps.store.outputs.path }}
+          if-no-files-found: error
+
       # Per-user installer (Inno Setup): Start menu entry, uninstall, no admin rights. Same files as the zip.
       - name: Build installer
         id: setup

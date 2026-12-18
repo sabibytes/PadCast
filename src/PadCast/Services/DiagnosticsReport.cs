@@ -17,7 +17,7 @@ public static class DiagnosticsReport
 
         var b = new StringBuilder();
         b.AppendLine("PadCast diagnostics").AppendLine();
-        b.AppendLine($"PadCast   {version.ToString(3)}");
+        b.AppendLine($"PadCast   {version.ToString(3)}" + (AppPackage.IsPackaged ? " (Microsoft Store)" : ""));
         b.AppendLine($"UxPlay    {UxPlayCommit(uxplayPath)}");
         b.AppendLine($"Windows   {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
         b.AppendLine($".NET      {RuntimeInformation.FrameworkDescription}");

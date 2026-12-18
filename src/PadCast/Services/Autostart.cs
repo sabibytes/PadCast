@@ -13,6 +13,7 @@ public static class Autostart
 
     public static bool IsEnabled()
     {
+        if (AppPackage.IsPackaged) return AppPackage.StartupEnabled();
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
         return key?.GetValue(ValueName) is string;
     }
@@ -20,6 +21,7 @@ public static class Autostart
     /// <summary>Adds or removes the entry. Returns false if the registry refused.</summary>
     public static bool Set(bool enabled)
     {
+        if (AppPackage.IsPackaged) return true; // switched in Windows Settings (see SettingsWindow)
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
@@ -36,6 +38,7 @@ public static class Autostart
     /// <summary>Keeps the entry pointing at this exe if the user moved the PadCast folder.</summary>
     public static void Repair()
     {
+        if (AppPackage.IsPackaged) return;
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
         if (key?.GetValue(ValueName) is string current && current != Command) Set(true);
     }

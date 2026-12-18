@@ -36,12 +36,13 @@ public partial class SettingsWindow : Window
 
         var s = Result;
         AutostartCheck.IsChecked = s.StartWithWindows;
+        if (AppPackage.IsPackaged) ShowStoreVersion();
         StartReceiverCheck.IsChecked = s.StartReceiverOnLaunch;
         UpdatesCheck.IsChecked = s.CheckForUpdates;
         TrayCheck.IsChecked = s.TrayIcon;
         CloseToTrayCheck.IsChecked = s.CloseToTray;
         Tray_Click(null, null);
-        VersionLine.Text = $"You have PadCast {version.ToString(3)}";
+        VersionLine.Text = $"You have PadCast {version.ToString(3)}" + (AppPackage.IsPackaged ? " from the Microsoft Store" : "");
         AboutVersion.Text = $"Version {version.ToString(3)}";
 
         DeviceNameBox.Text = s.DeviceName;
@@ -296,8 +297,29 @@ public partial class SettingsWindow : Window
 
     // ================= Buttons =================
 
+    /// <summary>The Store version: Windows starts and updates PadCast, so those rows point there.</summary>
+    private void ShowStoreVersion()
+    {
+        AutostartCheck.Visibility = Visibility.Collapsed;
+        StartupSettingsButton.Visibility = Visibility.Visible;
+        AutostartHint.Text = AppPackage.StartupEnabled()
+            ? "On. Turn it off under Apps → Startup in Windows Settings."
+            : "Turn on PadCast under Apps → Startup in Windows Settings. It opens minimized when you sign in.";
+        UpdatesRow.Visibility = Visibility.Collapsed;
+        FirewallRow.Visibility = Visibility.Collapsed; // the package brings its own rule
+        CheckNowButton.Content = "Open the Store";
+        UpdateResult.Text = "The Microsoft Store keeps PadCast up to date.";
+    }
+
+    private void StartupSettings_Click(object sender, RoutedEventArgs e) => AppPackage.OpenStartupSettings();
+
     private async void CheckNow_Click(object sender, RoutedEventArgs e)
     {
+        if (AppPackage.IsPackaged)
+        {
+            AppPackage.OpenStoreUpdates();
+            return;
+        }
         // After finding a new version, the same button installs it (or opens its download page).
         if (_releaseUrl != null)
         {
@@ -463,7 +485,7 @@ public partial class SettingsWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var s = Result;
-        s.StartWithWindows = AutostartCheck.IsChecked == true;
+        s.StartWithWindows = AppPackage.IsPackaged ? AppPackage.StartupEnabled() : AutostartCheck.IsChecked == true;
         s.StartReceiverOnLaunch = StartReceiverCheck.IsChecked == true;
         s.CheckForUpdates = UpdatesCheck.IsChecked == true;
         s.TrayIcon = TrayCheck.IsChecked == true;
