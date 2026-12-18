@@ -23,7 +23,10 @@ public static class AppPackage
     /// <summary>"12345Name.PadCast_abcd1234" in the Store version, null otherwise.</summary>
     public static string? FamilyName { get; } = ReadFamilyName();
 
-    public static bool IsPackaged => FamilyName != null;
+    public static bool IsPackaged => FamilyName != null || Simulated;
+
+    /// <summary>For CI screenshots of the Store version's settings (--demo store).</summary>
+    internal static bool Simulated { get; set; }
 
     private static string? ReadFamilyName()
     {

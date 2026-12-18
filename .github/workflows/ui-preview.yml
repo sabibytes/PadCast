@@ -32,6 +32,7 @@ jobs:
             @('whatsnew', 'whatsnew', ''), @('popout', 'popout', 'mirroring'),
             @('request', 'main', 'request'), @('settings-connection', 'settings:connection', 'devices'),
             @('clash', 'main', 'clash'), @('settings-update', 'settings:general', 'update'),
+            @('settings-store', 'settings:general', 'store'),
             @('update-offer', 'main', 'update-offer'), @('update-downloading', 'main', 'update-downloading'),
             @('update-failed', 'main', 'update-failed'),
             @('qs-name', 'quickstart:name', ''), @('qs-checks', 'quickstart:checks', ''),

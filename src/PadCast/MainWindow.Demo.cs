@@ -29,9 +29,10 @@ public partial class MainWindow
         switch (page)
         {
             case "settings":
+                if (_demo == "store") AppPackage.Simulated = true;
                 var settings = new SettingsWindow(_settings, _version, Capitalize(settingsPage)) { Owner = this };
                 settings.Show();
-                settings.ShowUpdateResult(_demo == "update"
+                if (_demo != "store") settings.ShowUpdateResult(_demo == "update"
                     ? new(UpdateOutcome.Available, "PadCast 0.7.0 is available.", AppUpdate.ReleasesPage, CanInstall: true)
                     : new(UpdateOutcome.UpToDate, $"You're up to date ({_version.ToString(3)})."));
                 settings.Dispatcher.BeginInvoke(() => settings.CheckNowButton.BringIntoView(), DispatcherPriority.Loaded);
