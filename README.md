@@ -64,6 +64,8 @@
 2. The **quick start guide** opens. It names your PC, checks Windows Firewall and your network type (and fixes them in one click), then starts the receiver.
 3. On your iPad: swipe down from the **top-right corner** → **Screen Mirroring** → your PC's name. Click **Allow** in PadCast.
 
+Or get it from the **Microsoft Store** (once it's listed there). The Store installs updates for you, and Windows trusts it right away.
+
 Or with winget (once the package is published):
 
 ```powershell
@@ -239,9 +241,10 @@ Releases are built by GitHub Actions (`.github/workflows/build.yml`):
 4. PadCast is published as a self-contained `PadCast.exe` and zipped together with the bundle.
 5. `ci/installer/PadCast.iss` (Inno Setup) turns the same folder into a per-user installer. The workflow installs and uninstalls it to test it.
 6. `ci/New-WingetManifest.ps1` writes the winget manifest files (artifact `winget-manifest`), ready for a pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs).
-7. Code signing through SignPath runs once it's set up; see [`docs/SIGNING.md`](docs/SIGNING.md).
+7. `ci/store/New-StorePackage.ps1` packs the same folder as an MSIX for the Microsoft Store (artifact `PadCast-<version>-store-x64.msix`), and `ci/store/Test-StorePackage.ps1` installs, starts and removes it. See [`docs/STORE.md`](docs/STORE.md).
+8. Code signing through SignPath runs once it's set up; see [`docs/SIGNING.md`](docs/SIGNING.md).
 
-Every push builds the zip and the installer as workflow artifacts. Pushing a tag publishes a release:
+Every push builds the zip, the installer and the Store package as workflow artifacts. Pushing a tag publishes a release:
 
 ```bash
 git tag v0.3.0
@@ -267,7 +270,7 @@ src/PadCast/           WPF app: UI, embedded + pop-out video, process control, v
 whats-new/             "What's new" notes per version (shown in the app and used as release text)
 tests/                 xUnit tests for PadCast.Core
 setup/                 Install-UxPlay.ps1 (UxPlay via MSYS2, for development)
-ci/                    Release build: UxPlay build, bundling, bundle test, notices, installer, winget manifest
+ci/                    Release build: UxPlay build, bundling, bundle test, notices, installer, winget manifest, Store package
 .github/workflows/     GitHub Actions: tests, Windows bundle, releases
 ```
 
