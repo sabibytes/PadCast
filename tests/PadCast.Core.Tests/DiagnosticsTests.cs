@@ -15,7 +15,7 @@ public class DiagnosticsTests
     {
         var json = Diagnostics.SettingsJson(Sample());
         Assert.DoesNotContain("4821", json);
-        Assert.DoesNotContain("Max", json);
+        Assert.DoesNotMatch("Max(?!imized)", json); // the name, not "WindowMaximized"
         Assert.DoesNotContain("4A:1F", json);
         Assert.Contains("iPad15,5", json);
         Assert.Contains("[hidden]", json);
