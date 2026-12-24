@@ -91,11 +91,90 @@ public static partial class RecordingLibrary
             ulong duration;
             if (b[0] == 1) { timescale = BinaryPrimitives.ReadUInt32BigEndian(b[20..]); duration = BinaryPrimitives.ReadUInt64BigEndian(b[24..]); }
             else { timescale = BinaryPrimitives.ReadUInt32BigEndian(b[12..]); duration = BinaryPrimitives.ReadUInt32BigEndian(b[16..]); }
-            if (timescale == 0 || duration == 0 || duration == uint.MaxValue) return null;
-            var seconds = duration / (double)timescale;
+            var seconds = timescale == 0 || duration == 0 || duration == uint.MaxValue
+                ? FragmentedSeconds(s, m) // not finished cleanly: the length isn't in the header
+                : duration / (double)timescale;
             return seconds is > 0 and < 7 * 24 * 3600 ? TimeSpan.FromSeconds(seconds) : null;
         }
         catch (IOException) { return null; }
+    }
+
+    /// <summary>
+    /// UxPlay writes a recording in pieces of two seconds and only puts the total length in the header when
+    /// the iPad disconnects. After "Stop receiver" it isn't there, so work it out from the last pieces:
+    /// each says when it starts and how long its samples are.
+    /// </summary>
+    private static double FragmentedSeconds(Stream s, (long Start, long End) moov)
+    {
+        var timescales = new Dictionary<uint, uint>();
+        foreach (var trak in Boxes(s, moov.Start, moov.End).Where(b => b.Type == "trak"))
+        {
+            if (FindBox(s, trak.Start, trak.End, "tkhd") is not { } tkhd ||
+                FindBox(s, trak.Start, trak.End, "mdia") is not { } mdia ||
+                FindBox(s, mdia.Start, mdia.End, "mdhd") is not { } mdhd) continue;
+            var id = ReadUInt32(s, tkhd.Start + (ReadUInt32(s, tkhd.Start) >> 24 == 1 ? 20 : 12));
+            timescales[id] = ReadUInt32(s, mdhd.Start + (ReadUInt32(s, mdhd.Start) >> 24 == 1 ? 20 : 12));
+        }
+
+        var end = 0.0;
+        // Sound and picture come in separate pieces, so the very last one isn't always the latest.
+        foreach (var moof in Boxes(s, 0, s.Length).Where(b => b.Type == "moof").TakeLast(4).ToList())
+        foreach (var traf in Boxes(s, moof.Start, moof.End).Where(b => b.Type == "traf").ToList())
+        {
+            if (FindBox(s, traf.Start, traf.End, "tfhd") is not { } tfhd ||
+                FindBox(s, traf.Start, traf.End, "tfdt") is not { } tfdt) continue;
+            if (!timescales.TryGetValue(ReadUInt32(s, tfhd.Start + 4), out var timescale) || timescale == 0) continue;
+
+            var flags = ReadUInt32(s, tfhd.Start);
+            var at = tfhd.Start + 8 + ((flags & 0x1) != 0 ? 8 : 0) + ((flags & 0x2) != 0 ? 4 : 0);
+            var usual = (flags & 0x8) != 0 ? ReadUInt32(s, at) : 0;
+
+            double time = ReadUInt32(s, tfdt.Start) >> 24 == 1
+                ? ReadUInt32(s, tfdt.Start + 4) * 4294967296.0 + ReadUInt32(s, tfdt.Start + 8)
+                : ReadUInt32(s, tfdt.Start + 4);
+            foreach (var trun in Boxes(s, traf.Start, traf.End).Where(b => b.Type == "trun").ToList())
+            {
+                var has = ReadUInt32(s, trun.Start);
+                var count = ReadUInt32(s, trun.Start + 4);
+                if ((has & 0x100) == 0) { time += (double)usual * count; continue; }
+                var sample = trun.Start + 8 + ((has & 0x1) != 0 ? 4 : 0) + ((has & 0x4) != 0 ? 4 : 0);
+                var size = 4 * System.Numerics.BitOperations.PopCount(has & 0xF00);
+                for (uint i = 0; i < count && sample + size <= trun.End; i++, sample += size) time += ReadUInt32(s, sample);
+            }
+            end = Math.Max(end, time / timescale);
+        }
+        return end;
+    }
+
+    private static uint ReadUInt32(Stream s, long at)
+    {
+        Span<byte> b = stackalloc byte[4];
+        s.Position = at;
+        s.ReadExactly(b); // EndOfStreamException is an IOException: "length unknown"
+        return BinaryPrimitives.ReadUInt32BigEndian(b);
+    }
+
+    /// <summary>The complete boxes between start and end. Stops at one that's cut off.</summary>
+    private static IEnumerable<(string Type, long Start, long End)> Boxes(Stream s, long start, long end)
+    {
+        var head = new byte[16];
+        for (var pos = start; pos + 8 <= end;)
+        {
+            s.Position = pos;
+            if (s.ReadAtLeast(head.AsSpan(0, 8), 8, throwOnEndOfStream: false) < 8) yield break;
+            long size = BinaryPrimitives.ReadUInt32BigEndian(head);
+            var header = 8;
+            if (size == 1)
+            {
+                if (s.ReadAtLeast(head.AsSpan(8, 8), 8, throwOnEndOfStream: false) < 8) yield break;
+                size = (long)BinaryPrimitives.ReadUInt64BigEndian(head.AsSpan(8));
+                header = 16;
+            }
+            else if (size == 0) size = end - pos;
+            if (size < header || size > end - pos) yield break;
+            yield return (System.Text.Encoding.ASCII.GetString(head, 4, 4), pos + header, pos + size);
+            pos += size;
+        }
     }
 
     /// <summary>Finds a box by type between start and end; returns where its contents start and end.</summary>

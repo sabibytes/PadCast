@@ -162,7 +162,9 @@ public partial class MainWindow
         RestartHint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void OpenRecordings_Click(object sender, RoutedEventArgs e)
+    private void OpenRecordings_Click(object sender, RoutedEventArgs e) => OpenRecordings();
+
+    private void OpenRecordings()
     {
         if (_settings.RecordingFolder.Trim().Length == 0) return;
         if (_recordingsWindow is { } open)

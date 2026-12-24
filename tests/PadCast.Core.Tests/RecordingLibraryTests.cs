@@ -75,6 +75,48 @@ public class RecordingLibraryTests
         Assert.Null(RecordingLibrary.ReadLength(new MemoryStream([1, 2, 3])));
     }
 
+    private static byte[] U32(params uint[] values)
+    {
+        var b = new byte[values.Length * 4];
+        for (var i = 0; i < values.Length; i++) BinaryPrimitives.WriteUInt32BigEndian(b.AsSpan(i * 4), values[i]);
+        return b;
+    }
+
+    /// <summary>What "Stop receiver" leaves: no length in the header, sound and picture in separate pieces.</summary>
+    private static byte[] Fragmented()
+    {
+        byte[] Trak(uint id, uint timescale) => Box("trak",
+            Box("tkhd", U32(0, 0, 0, id, 0, 0)), Box("mdia", Box("mdhd", U32(0, 0, 0, timescale, 0, 0))));
+        // Picture: 64-bit start time, a duration per sample. Sound: 32-bit start, one duration for all.
+        byte[] Picture(uint start) => Box("moof", Box("mfhd", U32(0, 1)), Box("traf",
+            Box("tfhd", U32(0, 1)), Box("tfdt", U32(1u << 24, 0, start)), Box("trun", U32(0x301, 2, 0, 1500, 99, 1500, 99))));
+        byte[] Sound(uint start) => Box("moof", Box("mfhd", U32(0, 1)), Box("traf",
+            Box("tfhd", U32(0x8, 2, 480)), Box("tfdt", U32(0, start)), Box("trun", U32(0x200, 100, 7))));
+        return new[]
+        {
+            Box("ftyp", new byte[16]), Box("free", new byte[8]),
+            Box("moov", Mvhd(1000, 0), Trak(1, 1500), Trak(2, 48000)),
+            Picture(0), Box("mdat", new byte[50]), Sound(0), Box("mdat", new byte[50]),
+            Picture(3000), Box("mdat", new byte[50]), Sound(96000), Box("mdat", new byte[50]),
+        }.SelectMany(b => b).ToArray();
+    }
+
+    [Fact]
+    public void ReadsLengthOfARecordingThatWasCutOff()
+    {
+        var file = Fragmented();
+        Assert.Equal(TimeSpan.FromSeconds(4), RecordingLibrary.ReadLength(new MemoryStream(file)));
+        // Cut off in the middle of the last piece: what's complete still counts.
+        Assert.Equal(TimeSpan.FromSeconds(4), RecordingLibrary.ReadLength(new MemoryStream(file[..^20])));
+    }
+
+    [Fact]
+    public void ReadLengthSurvivesAnyCutOff()
+    {
+        var file = Fragmented();
+        for (var n = 0; n < file.Length; n++) RecordingLibrary.ReadLength(new MemoryStream(file[..n]));
+    }
+
     [Fact]
     public void ListsNewestFirstWithLengths()
     {

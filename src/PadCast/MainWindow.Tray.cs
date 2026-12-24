@@ -70,8 +70,16 @@ public partial class MainWindow
         var shot = TrayItem("Take screenshot", "\uE722", TakeScreenshot, KeyName(HotkeyAction.Screenshot));
         shot.IsEnabled = _status.State == ReceiverState.Mirroring;
         menu.Items.Add(shot);
+        if (_settings.AudioEnabled)
+            menu.Items.Add(TrayItem(_settings.Muted ? "Unmute" : "Mute", _settings.Muted ? "\uE767" : "\uE74F",
+                ToggleMute, KeyName(HotkeyAction.Mute)));
         menu.Items.Add(new Separator());
         menu.Items.Add(TrayItem("Show PadCast", "\uE737", ShowFromTray));
+        menu.Items.Add(TrayItem("Recordings", "\uE714", () =>
+        {
+            ShowFromTray();
+            if (OpenDialog() is { } open) open.Activate(); else OpenRecordings();
+        }));
         menu.Items.Add(TrayItem("Settings", "\uE713", () =>
         {
             ShowFromTray();
@@ -107,7 +115,7 @@ public partial class MainWindow
     private void ShowFromTray()
     {
         Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized) WindowState = _maximized ? WindowState.Maximized : WindowState.Normal;
         Activate();
     }
 

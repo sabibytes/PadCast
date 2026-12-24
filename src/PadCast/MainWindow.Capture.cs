@@ -67,7 +67,7 @@ public partial class MainWindow
         }
     }
 
-    private void ShowToast(string text, bool success, string? path = null)
+    private void ShowToast(string text, bool success, string? path = null, bool notify = true)
     {
         ToastText.Text = text;
         ToastButton.Tag = success ? path ?? _lastScreenshot : null;
@@ -77,6 +77,12 @@ public partial class MainWindow
             (Brush)FindResource(success ? "Good" : "Warn");
         _toastTimer.Stop();
         _toastTimer.Start();
+
+        // Background shortcut, popped-out video or tray: the message above can't be seen, so use Windows' own.
+        var inFront = IsVisible && WindowState != WindowState.Minimized &&
+                      Application.Current.Windows.OfType<Window>().Any(w => w.IsActive && w != _popOut);
+        if (notify && !inFront && !App.ScreenshotMode)
+            _tray?.ShowMessage("PadCast", text, ToastButton.Tag is string file ? () => ShowInExplorer(file) : null);
     }
 
     private void HideToast()

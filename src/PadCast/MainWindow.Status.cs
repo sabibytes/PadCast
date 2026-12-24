@@ -119,6 +119,16 @@ public partial class MainWindow
     /// <summary>"Max's iPad", or the model name when the device didn't send a name.</summary>
     private string ClientLabel => DeviceModels.Describe(_status.ClientName, _status.ClientModel);
 
+    private bool _keepingAwake;
+
+    /// <summary>Touching only the iPad looks like an idle PC to Windows, which then dims, locks or sleeps.</summary>
+    private void KeepAwake(bool on)
+    {
+        if (on == _keepingAwake || App.ScreenshotMode) return;
+        _keepingAwake = on;
+        Native.KeepAwake(on);
+    }
+
     private void UpdateStatusUi()
     {
         var s = _activeSettings ?? _settings;
@@ -148,6 +158,8 @@ public partial class MainWindow
             }
             UpdateStatsText();
         }
+
+        KeepAwake(state == ReceiverState.Mirroring && _settings.KeepAwake);
 
         if (_askingAbout == null && DevicePrompt.Visibility == Visibility.Visible &&
             state is ReceiverState.Connected or ReceiverState.Mirroring)

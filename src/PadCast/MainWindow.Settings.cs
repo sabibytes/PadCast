@@ -55,6 +55,8 @@ public partial class MainWindow
         after.SkippedVersion = before.SkippedVersion;
         after.MirrorSessions = _settings.MirrorSessions;
         after.SupportPromptShown = _settings.SupportPromptShown;
+        after.Volume = _settings.Volume;
+        after.Muted = _settings.Muted; // the tray menu can mute while this dialog is open
         _settings = after;
 
         if (after.StartWithWindows != Autostart.IsEnabled() && !Autostart.Set(after.StartWithWindows))

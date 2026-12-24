@@ -173,6 +173,16 @@ public sealed class ReceiverSettings
     /// <summary>Resize the window to the picture's shape (iPhone upright, iPad turned) instead of black bars.</summary>
     public bool FitWindowToVideo { get; set; } = true;
 
+    /// <summary>Don't let the PC turn its screen off or go to sleep while a device is mirroring.</summary>
+    public bool KeepAwake { get; set; } = true;
+
+    /// <summary>Where the main window was when PadCast closed.</summary>
+    public double WindowLeft { get; set; } = double.NaN;
+    public double WindowTop { get; set; } = double.NaN;
+    public double WindowWidth { get; set; } = double.NaN;
+    public double WindowHeight { get; set; } = double.NaN;
+    public bool WindowMaximized { get; set; }
+
     /// <summary>uxplay.exe path PadCast last offered (or added) a firewall rule for, so it asks only once.</summary>
     public string FirewallPromptedFor { get; set; } = "";
 
@@ -188,17 +198,15 @@ public sealed class ReceiverSettings
 
     public static ReceiverSettings Load(string path)
     {
-        try
+        // A damaged file (power cut, full disk) falls back to the previous save, then to the defaults.
+        foreach (var file in new[] { path, path + BackupSuffix })
         {
-            if (File.Exists(path))
+            try
             {
-                return JsonSerializer.Deserialize<ReceiverSettings>(File.ReadAllText(path), JsonOptions)
-                       ?? new ReceiverSettings();
+                if (File.Exists(file) &&
+                    JsonSerializer.Deserialize<ReceiverSettings>(File.ReadAllText(file), JsonOptions) is { } s) return s;
             }
-        }
-        catch (JsonException)
-        {
-            // Corrupt settings file: fall back to defaults rather than crash.
+            catch (JsonException) { /* try the next one */ }
         }
         return new ReceiverSettings();
     }
@@ -206,7 +214,20 @@ public sealed class ReceiverSettings
     public void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions));
+        // Write a new file and swap it in, so the settings are never half written.
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(this, JsonOptions));
+        if (IsReadable(path)) File.Copy(path, path + BackupSuffix, overwrite: true);
+        File.Move(temp, path, overwrite: true);
+    }
+
+    private const string BackupSuffix = ".bak";
+
+    /// <summary>False for a missing or damaged file, which must not replace a good backup.</summary>
+    private static bool IsReadable(string path)
+    {
+        try { return File.Exists(path) && JsonSerializer.Deserialize<ReceiverSettings>(File.ReadAllText(path), JsonOptions) != null; }
+        catch (JsonException) { return false; }
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);

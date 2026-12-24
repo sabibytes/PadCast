@@ -160,6 +160,11 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
         _status.Admits = id => DeviceAccess.Admits(_status.LiveControls ? _settings : _activeSettings ?? _settings, id);
         _status.DeviceRefused += OnDeviceRefused;
 
+        if (!App.ScreenshotMode) RestorePlacement();
+        StateChanged += (_, _) =>
+        {
+            if (WindowState != WindowState.Minimized && !_cleanView) _maximized = WindowState == WindowState.Maximized;
+        };
         if (App.Autostarted) WindowState = WindowState.Minimized;
         Loaded += (_, _) => OnLoaded();
         SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
@@ -194,7 +199,12 @@ public partial class MainWindow : Window, QuickStartWindow.IHost
             _closing = true;
             _popOut?.Close();
             ReadFromUi();
-            if (!App.ScreenshotMode) TrySaveSettings();
+            if (!App.ScreenshotMode)
+            {
+                RememberPlacement();
+                TrySaveSettings();
+                SingleInstance.Release();
+            }
             _runner.Stop();
         };
         Closed += (_, _) => _tray?.Dispose();

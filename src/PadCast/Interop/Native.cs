@@ -143,6 +143,18 @@ internal static class Native
         return found;
     }
 
+    // ----- Keep the PC awake -----
+
+    [DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint flags);
+
+    /// <summary>
+    /// Keeps the screen on and the PC awake until called with false or the calling thread ends.
+    /// Always call it from the UI thread: Windows remembers it per thread.
+    /// </summary>
+    public static void KeepAwake(bool on) =>
+        SetThreadExecutionState(0x80000000 | (on ? 0x1u | 0x2u : 0)); // CONTINUOUS | SYSTEM | DISPLAY_REQUIRED
+
     // ----- Dark title bar (Windows 10 20H1+ / Windows 11) -----
 
     [DllImport("dwmapi.dll")]

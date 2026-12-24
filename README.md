@@ -53,6 +53,7 @@
 | 🏷️ **Real device names** | Shows "iPad Air 13-inch (M3)" instead of "iPad15,5" |
 | 📶 **Network check** | Tells you if your PC's Wi-Fi or cable is good enough for the quality you picked |
 | 🔔 **Lives in the tray** | Icon next to the clock with the receiver state and quick actions. Can keep running when you close the window |
+| ☕ **Stays awake** | Your PC doesn't turn off its screen or go to sleep while you're mirroring |
 | 🧭 **Quick start guide** | The first time you open PadCast, it checks the firewall and network type, fixes them in one click, and watches your iPad connect |
 | 📦 **Easy to install** | A small installer for your account only (no admin rights), or a zip to unzip and run. Everything it needs is included |
 | ⬆️ **Updates in one click** | When there's a new version, **Update now** downloads it, checks it against the release's SHA-256 and restarts. Your settings stay |
@@ -116,6 +117,7 @@ The sidebar only holds what you use while mirroring: start/stop, volume, quality
 | Live stats above the video | Off |
 | Videos from apps (YouTube, beta) | Off |
 | Music mode (song + cover art) | On |
+| Keep this PC awake while mirroring | On |
 | Rotate / flip | None |
 
 The log is hidden until you click **Log** at the bottom of the sidebar (`Ctrl+L`).

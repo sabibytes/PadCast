@@ -64,6 +64,7 @@ public partial class SettingsWindow : Window
         FlipCombo.SelectedIndex = (int)s.Flip;
         EmbedCheck.IsChecked = s.EmbedVideo;
         FitWindowCheck.IsChecked = s.FitWindowToVideo;
+        KeepAwakeCheck.IsChecked = s.KeepAwake;
         StatsCheck.IsChecked = s.ShowStreamStats;
         AirPlayVideoCheck.IsChecked = s.AirPlayVideo;
         SinkCombo.SelectedIndex = (int)s.VideoSink;
@@ -510,6 +511,7 @@ public partial class SettingsWindow : Window
         s.Flip = (VideoFlip)Math.Max(0, FlipCombo.SelectedIndex);
         s.EmbedVideo = EmbedCheck.IsChecked == true;
         s.FitWindowToVideo = FitWindowCheck.IsChecked == true;
+        s.KeepAwake = KeepAwakeCheck.IsChecked == true;
         s.ShowStreamStats = StatsCheck.IsChecked == true;
         s.AirPlayVideo = AirPlayVideoCheck.IsChecked == true;
         s.VideoSink = (VideoSink)Math.Max(0, SinkCombo.SelectedIndex);

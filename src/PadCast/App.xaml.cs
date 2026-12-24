@@ -42,6 +42,11 @@ public partial class App : Application
                       || (AppPackage.IsPackaged && Environment.TickCount64 < 4 * 60_000 && AppPackage.StartupEnabled());
         ScreenshotMode = e.Args.Contains("--screenshot");
         base.OnStartup(e);
+        if (!ScreenshotMode && !SingleInstance.Claim(quiet: Autostarted))
+        {
+            Shutdown();
+            return;
+        }
         if (!ScreenshotMode)
         {
             CleanUpAfterUpdate();
@@ -94,7 +99,9 @@ public partial class App : Application
             }
         }
 
-        new MainWindow().Show();
+        var window = new MainWindow();
+        window.Show();
+        SingleInstance.Listen(() => Dispatcher.BeginInvoke(window.BringToFront));
     }
 
     private bool _crashing;
@@ -135,6 +142,7 @@ public partial class App : Application
         }
 
         try { main?.QuitNow(); } catch (Exception) { /* closing anyway */ }
+        SingleInstance.Release(); // or the restarted one would think PadCast is already open
         if (restart && Environment.ProcessPath is { } exe)
         {
             try

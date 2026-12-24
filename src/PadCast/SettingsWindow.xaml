@@ -330,6 +330,16 @@
             </Border>
             <Border Style="{StaticResource Row}">
               <DockPanel>
+                <CheckBox x:Name="KeepAwakeCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Keep this PC awake while mirroring"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Keep this PC awake while mirroring" Style="{StaticResource RowTitle}"/>
+                  <TextBlock Text="The screen doesn't turn off and the PC doesn't go to sleep until your iPad disconnects."
+                             Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Row}">
+              <DockPanel>
                 <CheckBox x:Name="AirPlayVideoCheck" Style="{StaticResource Toggle}" AutomationProperties.Name="Videos from apps"/>
                 <StackPanel VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal">

@@ -19,7 +19,7 @@ public partial class MainWindow
     {
         WhatsNew.OpenUrl(App.SupportUrl);
         SupportCard.Visibility = Visibility.Collapsed;
-        ShowToast("Thank you for supporting PadCast!", success: true);
+        ShowToast("Thank you for supporting PadCast!", success: true, notify: false);
     }
 
     private void SupportClose_Click(object sender, RoutedEventArgs e) => SupportCard.Visibility = Visibility.Collapsed;

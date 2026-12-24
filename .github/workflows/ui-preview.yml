@@ -20,6 +20,9 @@ jobs:
           dotnet-version: 8.0.x
       - name: Build
         run: dotnet build src/PadCast -c Release -o out
+      - name: Test the running app
+        shell: pwsh
+        run: ./ci/Test-App.ps1 -Exe "$PWD/out/PadCast.exe"
       - name: Screenshots
         shell: pwsh
         run: |
